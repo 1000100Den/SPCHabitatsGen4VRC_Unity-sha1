@@ -1,0 +1,2 @@
+# SPCHabitatsGen4VRC_Unity-sha1
+SPCHabitatsGen4VRC_Blenderで生成した受け渡しパッケージをVRChatワールドとしてアップロード可能な状態に設定するためのUnity側ツール(sha1ミラー)
