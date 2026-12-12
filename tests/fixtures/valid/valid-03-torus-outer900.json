@@ -1,0 +1,269 @@
+{
+  "schema": "space-colony-boundary",
+  "schemaVersion": "0.1.0",
+  "generation": {
+    "id": "2026-12-10T0002Z-seed99",
+    "generator": "SPCHabitatsGen4VRC_Blender",
+    "generatorVersion": "0.1.0",
+    "blenderVersion": "4.x",
+    "seed": 99,
+    "parameters": {
+      "typology": "stanford-torus",
+      "outerRadiusM": 900,
+      "tubeRadiusM": 61.23,
+      "deckCount": 1
+    },
+    "exporter": {
+      "format": "fbx",
+      "kwargs": {}
+    },
+    "modelFile": "colony.fbx",
+    "modelSha256": "911f3a4290f5a75f30b02b8d25f410cd9f9f09750590629315b4e3b38e34a3d3"
+  },
+  "frame": {
+    "units": "metre",
+    "up": "+Y",
+    "forward": "+Z",
+    "handedness": "left",
+    "origin": "colony centre axis at main deck floor"
+  },
+  "scaleReference": {
+    "humanHeightM": 1.7,
+    "doorHeightM": 2.1
+  },
+  "bounds": {
+    "min": [
+      -900,
+      -61.23,
+      -900
+    ],
+    "max": [
+      900,
+      61.23,
+      900
+    ]
+  },
+  "expected": {
+    "triangleCount": 148000,
+    "rendererCount": 52,
+    "materialSlots": 14,
+    "colliderTriangles": 18000
+  },
+  "modules": [
+    {
+      "id": "torus-interior",
+      "objectName": "INT_torus-interior",
+      "zone": "deck-main",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 128000,
+      "static": true
+    },
+    {
+      "id": "torus-exterior",
+      "objectName": "EXT_torus-exterior",
+      "zone": "deck-main",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "triangles": 15000,
+      "static": true
+    },
+    {
+      "id": "deck-buildings",
+      "objectName": "MOD_deck-buildings",
+      "zone": "deck-main",
+      "pivot": [
+        838.77,
+        0,
+        0
+      ],
+      "triangles": 5000,
+      "static": true
+    }
+  ],
+  "materials": [
+    {
+      "name": "MAT_hull-interior",
+      "baseColor": [
+        0.82,
+        0.84,
+        0.86,
+        1
+      ],
+      "metallic": 0.1,
+      "roughness": 0.6,
+      "doubleSided": false,
+      "textures": []
+    },
+    {
+      "name": "MAT_hull-exterior",
+      "baseColor": [
+        0.6,
+        0.62,
+        0.65,
+        1
+      ],
+      "metallic": 0.4,
+      "roughness": 0.5,
+      "doubleSided": false,
+      "textures": []
+    },
+    {
+      "name": "MAT_deck-floor",
+      "baseColor": [
+        0.35,
+        0.37,
+        0.4,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.9,
+      "doubleSided": false,
+      "textures": []
+    },
+    {
+      "name": "MAT_building",
+      "baseColor": [
+        0.75,
+        0.72,
+        0.68,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.8,
+      "doubleSided": false,
+      "textures": []
+    }
+  ],
+  "spawns": [
+    {
+      "id": "spawn-main",
+      "position": [
+        838.77,
+        0.1,
+        0
+      ],
+      "yawDeg": 0,
+      "emptyName": "SPAWN_spawn-main"
+    },
+    {
+      "id": "spawn-sub",
+      "position": [
+        838.77,
+        0.1,
+        10
+      ],
+      "yawDeg": 180,
+      "emptyName": "SPAWN_spawn-sub"
+    }
+  ],
+  "colliders": [
+    {
+      "id": "floor-deck-main",
+      "kind": "mesh",
+      "objectName": "COL_floor-deck-main",
+      "walkable": true,
+      "convex": false
+    },
+    {
+      "id": "rail-inner",
+      "kind": "box",
+      "center": [
+        808.15,
+        0.55,
+        0
+      ],
+      "size": [
+        0.1,
+        1.1,
+        40
+      ],
+      "rotationEulerDeg": [
+        0,
+        0,
+        0
+      ],
+      "walkable": false
+    },
+    {
+      "id": "rail-outer",
+      "kind": "box",
+      "center": [
+        869.39,
+        0.55,
+        0
+      ],
+      "size": [
+        0.1,
+        1.1,
+        40
+      ],
+      "rotationEulerDeg": [
+        0,
+        0,
+        0
+      ],
+      "walkable": false
+    }
+  ],
+  "zones": [
+    {
+      "id": "deck-main",
+      "bounds": {
+        "min": [
+          802.03,
+          0,
+          -30
+        ],
+        "max": [
+          875.51,
+          61.23,
+          30
+        ]
+      },
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "gravityMode": "unity-down",
+      "audio": {
+        "role": "habitat-ambience"
+      },
+      "lights": [
+        "light-deck-01"
+      ]
+    }
+  ],
+  "lights": [
+    {
+      "id": "light-deck-01",
+      "type": "point",
+      "position": [
+        838.77,
+        4.5,
+        0
+      ],
+      "color": [
+        1,
+        0.95,
+        0.88
+      ],
+      "intensity": 2.0,
+      "rangeM": 18,
+      "mode": "baked"
+    }
+  ],
+  "worldHints": {
+    "respawnHeightY": -71.23,
+    "spawnOrder": "sequential",
+    "mirrors": [],
+    "portals": []
+  }
+}
