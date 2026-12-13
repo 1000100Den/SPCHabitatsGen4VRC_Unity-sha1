@@ -50,6 +50,10 @@ namespace Colony
                 // after teleports and sync the logical sector.
                 if (!inStation)
                 {
+                    // Align the station to the player before re-entering so
+                    // re-entry does not reset the player's orientation.
+                    stationTransform.position = local.GetPosition();
+                    stationTransform.rotation = local.GetRotation();
                     VRCStation station = (VRCStation)stationTransform.GetComponent(typeof(VRCStation));
                     if (station) station.UseStation(local);
                 }
