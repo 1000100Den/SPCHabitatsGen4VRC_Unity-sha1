@@ -43,10 +43,9 @@ namespace Colony
 
             if (owner.playerId == local.playerId)
             {
-                // Owner: keep station at own pose, re-enter after teleports,
-                // and sync the logical sector when it changes.
-                stationTransform.position = local.GetPosition();
-                stationTransform.rotation = local.GetRotation();
+                // Owner: mobile station follows the player by itself; moving
+                // it here would fight the player controller. Only re-enter
+                // after teleports and sync the logical sector.
                 if (!inStation)
                 {
                     VRCStation station = (VRCStation)stationTransform.GetComponent(typeof(VRCStation));
