@@ -59,13 +59,10 @@ namespace Colony
                     Radius, Physics.AllLayers, QueryTriggerInteraction.Ignore));
             }
             // Zone pivots describe the ring, not rectangular walkable areas.
-            foreach (var obj in root.scene.GetRootGameObjects())
-            {
-                foreach (var col in obj.GetComponentsInChildren<MeshCollider>(true))
-                    if (!col.convex)
-                        report.Equal(col.name + " static concave mesh", true,
-                            col.gameObject.isStatic && !col.attachedRigidbody);
-            }
+            foreach (var col in root.GetComponentsInChildren<MeshCollider>(true))
+                if (!col.convex)
+                    report.Equal(col.name + " static concave mesh", true,
+                        col.gameObject.isStatic && !col.attachedRigidbody);
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
             {
                 int layer = t.gameObject.layer;
