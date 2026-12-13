@@ -96,8 +96,14 @@ namespace Colony
 
             var stationObject = new GameObject("Station");
             stationObject.transform.SetParent(template, false);
-            var station = stationObject.AddComponent<VRC.SDKBase.VRCStation>();
-            var stationType = station.GetType();
+            var stationType = AppDomain.CurrentDomain.GetAssemblies()
+                .SelectMany(a => { try { return a.GetTypes(); } catch { return new Type[0]; } })
+                .FirstOrDefault(t => t.Name == "VRCStation" && typeof(Component).IsAssignableFrom(t) && !t.IsAbstract);
+            if (stationType == null)
+                throw new InvalidOperationException("VRCStation component not found in SDK.");
+            var station = stationObject.AddComponent(stationType);
+            if (station == null)
+                throw new InvalidOperationException("Failed to add VRCStation: " + stationType.FullName);
             var mobility = stationType.GetProperty("playerMobility");
             if (mobility != null)
                 mobility.SetValue(station, Enum.Parse(mobility.PropertyType, "Mobile"));
