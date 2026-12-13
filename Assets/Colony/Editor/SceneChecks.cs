@@ -43,7 +43,7 @@ namespace Colony
         // bottom sector. Invisible walls cross the deck at +/-15 degrees.
         void AddBarriers()
         {
-            double tube = (double)data["bounds"]["max"][2];
+            double tube = -(double)data["bounds"]["min"][1];
             double radius = (double)data["bounds"]["max"][0] - tube;
             foreach (double sign in new[] { -1d, 1d })
             {
