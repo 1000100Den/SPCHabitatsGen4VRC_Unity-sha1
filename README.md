@@ -22,8 +22,8 @@ MIT License（[LICENSE](LICENSE) 参照）
 
 ## 開発と検証
 
-Unity 依存コードは `Assets/Colony/Editor/`、純粋 C# は同ディレクトリの
-`Core/` にある。後者を `src/Colony.Core/Colony.Core.csproj` からも直接コンパイルする。
+エディタ処理は `Assets/Colony/Editor/`、Udon は `Assets/Colony/Runtime/` にある。
+純粋 C# の `Editor/Core/` と `Runtime/SectorMath.cs` を `src/Colony.Core/Colony.Core.csproj` からも直接コンパイルする。
 Unity にテスト用 DLL をコピーしない。共有部分は C# 9.0、netstandard2.1、
 Newtonsoft.Json 13.0.3 を使用する。テスト用 SDK は .NET 10。
 
@@ -45,7 +45,14 @@ dotnet test src/Colony.Core.Tests/Colony.Core.Tests.csproj --no-restore
 1. VCC で用意した Unity 2022.3.22f1 の PC Worlds プロジェクトで、
    VRChat Worlds SDK 3.10.x のパッチ番号と Unity 公式
    `com.unity.nuget.newtonsoft-json`（Json.NET 13 系）の導入を確認する。
-   `Assets/Colony` を配置し、コンソールのコンパイル結果を確認する。
+   UdonSharp は Worlds SDK に同梱される。見つからない場合は Unity を閉じ、
+   VCC の Manage Project から VRChat SDK - Worlds（com.vrchat.worlds）
+   3.10.x を追加または修復し、Unity を開き直す。旧単体版は重ねて導入しない。
+   `Assets/Colony` を Runtime ごと配置し、コンソールのコンパイル結果を確認する。
+   SectorTeleport の UdonSharp Program Asset が自動生成されない場合は、
+   Project で Create → Udon Sharp → UdonSharp Program Asset を選び、
+   Source Script に `Runtime/SectorTeleport.cs` を指定して UdonSharp をコンパイルする。
+   静的クラス SectorMath に Program Asset は不要。
 2. 空の検証シーンで[ゴールデン手順](docs/golden-marker-procedure.md)を実施する。
    `Assets/Colony/Imported/` に候補 FBX を置き、Project で選択して
    **Colony → Validate golden** を実行する。対象は `golden-A.fbx` から
@@ -85,3 +92,19 @@ Golden はシーンを保存しない。Build は空の新規シーンで実行�
 - SDK の spawns、spawnOrder、RespawnHeightY は SerializedObject で書き込み、
   読み戻して確認する。フィールド名や列挙値が異なる場合は停止する。
   Unity 上のコンパイル、SDK 検証、星空・AO の見え方、実 FBX の計測はクラウドでは未実施。
+
+## セクタテレポート（第1段階）
+
+旧シーンの透明壁は自動更新されない。生成前のシーンで Build scene を実行し直す。
+生成される SectorBoundary の UdonBehaviour がローカルプレイヤーの位置を毎フレーム監視する。
+物理トリガーや透明壁は使わない。中心は (0, R, 0)、R は bounds.max.x + bounds.min.y。
+下端からの角度 atan2(x, R − y) が +15° を超えると位置・姿勢・速度を Z 軸まわりに
+−30° 回転し、logicalSector を 1 増やす。−15° 未満では逆方向に処理する。
+境界上では移動せず、移動後 0.2 秒は再判定を抑止する。番号は −6～+5 で循環する。
+
+CenterStructurePivot 配下のハブ、スポーク、反射鏡、太陽電池パネル、太陽炉、支持構造は
+非 Static で、プレイヤーと逆方向に 30° ずつ回転する。重力は Unity 下向きのまま。
+他プレイヤーの再配置（RRP）と同期は未実装で、異なる論理区画のプレイヤーが同じ場所に見える場合がある。
+
+実機では両方向の歩行・ジャンプ・直後の引き返しと一周を試し、位置、速度、視点、
+VRChat が姿勢のロールを保持するか、中心構造の見え方とスポークの干渉を確認する。

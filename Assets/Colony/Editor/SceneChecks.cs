@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using UnityEditor;
+using UdonSharpEditor;
 using UnityEngine;
 using static Colony.Limits;
 using Object = UnityEngine.Object;
@@ -39,24 +40,41 @@ namespace Colony
             if ((bool?)spec["walkable"] == true) floors.Add(collider);
         }
 
-        // Radial gravity is not implemented, so walking is limited to the
-        // bottom sector. Invisible walls cross the deck at +/-15 degrees.
-        void AddBarriers()
+        static bool IsCenterStructure(string name) =>
+            name == "MOD_HUB" || name == "MOD_REFLECTOR" || name == "MOD_SOLAR_FURNACE" ||
+            name == "MOD_SUPPORT" || name.StartsWith("MOD_SPOKE_", StringComparison.Ordinal) ||
+            name.StartsWith("MOD_SOLAR_PANEL_", StringComparison.Ordinal);
+
+        void AddSectorTeleport()
         {
-            double tube = -(double)data["bounds"]["min"][1];
-            double radius = (double)data["bounds"]["max"][0] - tube;
-            foreach (double sign in new[] { -1d, 1d })
+            float radius = SectorMath.Radius((float)data["bounds"]["min"][1],
+                (float)data["bounds"]["max"][0]);
+            if (!(radius > 0)) throw new InvalidOperationException("Invalid torus radius");
+
+            var pivot = Child("CenterStructurePivot");
+            pivot.gameObject.isStatic = false;
+            pivot.position = new Vector3(0, radius, 0);
+            foreach (var group in nodes.Where(g => IsCenterStructure(g.Key)))
+            foreach (var module in group)
             {
-                double angle = sign * 15 * Math.PI / 180;
-                var deck = new Vector3((float)(radius * Math.Sin(angle)),
-                    (float)(radius * (1 - Math.Cos(angle))), 0);
-                var inward = new Vector3((float)-Math.Sin(angle), (float)Math.Cos(angle), 0);
-                var t = Child(sign < 0 ? "COL_BARRIER_L" : "COL_BARRIER_R");
-                t.SetPositionAndRotation(deck + inward * 5, Quaternion.Euler(0, 0, (float)(angle * 180 / Math.PI)));
-                var box = t.gameObject.AddComponent<BoxCollider>();
-                box.size = new Vector3(1, 10, (float)(2 * tube));
+                if (module.GetComponentInChildren<Collider>(true))
+                    throw new InvalidOperationException("Collider in moving structure " + module.name);
+                module.SetParent(pivot, true);
+                foreach (var part in module.GetComponentsInChildren<Transform>(true))
+                    part.gameObject.isStatic = false;
             }
-            report.measurements["walkableHalfAngleDeg"] = 15;
+
+            // One angular trigger covers both boundaries, regardless of deck height.
+            var boundary = Child("SectorBoundary");
+            boundary.gameObject.isStatic = false;
+            var teleport = boundary.gameObject.AddUdonSharpComponent<SectorTeleport>();
+            var backing = UdonSharpEditorUtility.GetBackingUdonBehaviour(teleport);
+            if (!backing || !backing.programSource)
+                throw new InvalidOperationException("Missing SectorTeleport UdonSharp program. See README.");
+            teleport.radius = radius;
+            teleport.structurePivot = pivot;
+            UdonSharpEditorUtility.CopyProxyToUdon(teleport);
+            report.measurements["walkableHalfAngleDeg"] = SectorMath.HalfAngle;
         }
 
         double? FloorDistance(Vector3 origin)
