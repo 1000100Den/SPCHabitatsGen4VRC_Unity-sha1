@@ -104,7 +104,7 @@ namespace Colony
             var station = stationObject.AddComponent(stationType);
             if (station == null)
                 throw new InvalidOperationException("Failed to add VRCStation: " + stationType.FullName);
-            var mobility = stationType.GetProperty("playerMobility");
+            var mobility = stationType.GetProperty("PlayerMobility");
             if (mobility != null)
                 mobility.SetValue(station, Enum.Parse(mobility.PropertyType, "Mobile"));
             var seated = stationType.GetProperty("seated");
