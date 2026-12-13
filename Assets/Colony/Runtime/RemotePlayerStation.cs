@@ -87,7 +87,7 @@ namespace Colony
                 if (logTimer <= 0f)
                 {
                     logTimer = 2f;
-                    Debug.Log("[RRP] owner=" + owner.playerId + " syncedSector=" + syncedSector
+                    Debug.LogError("[RRP] owner=" + owner.playerId + " syncedSector=" + syncedSector
                         + " origin=" + p + " station=" + stationTransform.position
                         + " ownerPos=" + owner.GetPosition() + " inStation=" + inStation);
                 }
