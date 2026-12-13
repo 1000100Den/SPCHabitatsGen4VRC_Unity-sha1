@@ -44,6 +44,12 @@ namespace Colony
             if (!Utilities.IsValid(owner)) owner = Networking.GetOwner(gameObject);
             if (!Utilities.IsValid(owner)) return;
 
+            VRCStation stationComp = (VRCStation)stationTransform.GetComponent(typeof(VRCStation));
+            if (stationComp)
+                stationComp.PlayerMobility = owner.playerId == local.playerId
+                    ? VRCStation.Mobility.Mobile
+                    : VRCStation.Mobility.ImmobilizeForVehicle;
+
             if (owner.playerId == local.playerId)
             {
                 // Owner: mobile station follows the player by itself; moving
