@@ -51,5 +51,61 @@ namespace Colony
             qz = cos * z + sin * w;
             qw = cos * w - sin * z;
         }
+
+        // Signed shortest distance from local to remote. Half a turn maps to -6.
+        public static int SectorDelta(int localSector, int remoteSector)
+        {
+            const int count = 360 / Step;
+            int delta = (remoteSector - localSector) % count;
+            if (delta >= count / 2) return delta - count;
+            if (delta < -count / 2) return delta + count;
+            return delta;
+        }
+
+        // Rz(delta * Step) about (0, radius, 0).
+        public static void RemotePosition(float x, float y, float z, float radius, int delta,
+            out float rx, out float ry, out float rz)
+        {
+            rz = z;
+            if (delta == 0)
+            {
+                rx = x;
+                ry = y;
+                return;
+            }
+
+            double angle = delta * (Step * System.Math.PI / 180.0);
+            double cos = System.Math.Cos(angle);
+            double sin = System.Math.Sin(angle);
+            double offsetY = (double)y - radius;
+            rx = (float)(cos * x - sin * offsetY);
+            ry = (float)(radius + sin * x + cos * offsetY);
+        }
+
+        // World-space rotation: Rz(delta * Step) * remote orientation.
+        public static void RemoteOrientation(float x, float y, float z, float w, int delta,
+            out float qx, out float qy, out float qz, out float qw)
+        {
+            double halfAngle = delta * (HalfAngle * System.Math.PI / 180.0);
+            double cos = System.Math.Cos(halfAngle);
+            double sin = System.Math.Sin(halfAngle);
+            qx = (float)(cos * x - sin * y);
+            qy = (float)(sin * x + cos * y);
+            qz = (float)(cos * z + sin * w);
+            qw = (float)(cos * w - sin * z);
+        }
+
+        // Undo accumulated teleport rotations to express the point in sector zero.
+        public static void ToOrigin(float x, float y, float z, float radius, int sector,
+            out float ox, out float oy, out float oz)
+        {
+            RemotePosition(x, y, z, radius, sector, out ox, out oy, out oz);
+        }
+
+        public static void FromOrigin(float ox, float oy, float oz, float radius, int sector,
+            out float x, out float y, out float z)
+        {
+            RemotePosition(ox, oy, oz, radius, -sector, out x, out y, out z);
+        }
     }
 }
