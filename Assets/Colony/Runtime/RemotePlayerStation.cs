@@ -7,7 +7,7 @@ namespace Colony
     // RRP: each player owns a PlayerObject with a station. The owner stays in
     // the station and syncs their logical sector; every other client moves
     // the remote copy's station to the sector-relative display position.
-    [UdonBehaviourSyncMode(BehaviourSyncMode.Manual)]
+    [UdonBehaviourSyncMode(BehaviourSyncMode.Continuous)]
     public class RemotePlayerStation : UdonSharpBehaviour
     {
         public float radius;
@@ -15,6 +15,8 @@ namespace Colony
         public SectorTeleport sectorTeleport;
 
         [UdonSynced] public int syncedSector;
+        [UdonSynced] public Vector3 syncedOriginPosition;
+        [UdonSynced] public Quaternion syncedOriginRotation;
 
         private VRCPlayerApi owner;
         private bool inStation;
@@ -51,22 +53,28 @@ namespace Colony
                     VRCStation station = (VRCStation)stationTransform.GetComponent(typeof(VRCStation));
                     if (station) station.UseStation(local);
                 }
-                if (sectorTeleport && syncedSector != sectorTeleport.logicalSector)
+                if (sectorTeleport)
                 {
                     syncedSector = sectorTeleport.logicalSector;
-                    RequestSerialization();
+                    Vector3 p = local.GetPosition();
+                    SectorMath.ToOrigin(p.x, p.y, p.z, radius, syncedSector,
+                        out float ox, out float oy, out float oz);
+                    syncedOriginPosition = new Vector3(ox, oy, oz);
+                    Quaternion q = local.GetRotation();
+                    SectorMath.RemoteOrientation(q.x, q.y, q.z, q.w, syncedSector,
+                        out float qx, out float qy, out float qz, out float qw);
+                    syncedOriginRotation = new Quaternion(qx, qy, qz, qw);
                 }
             }
             else
             {
                 // Remote copy: display at the sector-relative position.
                 int localSector = sectorTeleport ? sectorTeleport.logicalSector : 0;
-                int delta = SectorMath.SectorDelta(localSector, syncedSector);
-                Vector3 p = owner.GetPosition();
-                SectorMath.RemotePosition(p.x, p.y, p.z, radius, delta,
+                Vector3 p = syncedOriginPosition;
+                SectorMath.FromOrigin(p.x, p.y, p.z, radius, localSector,
                     out float rx, out float ry, out float rz);
-                Quaternion q = owner.GetRotation();
-                SectorMath.RemoteOrientation(q.x, q.y, q.z, q.w, delta,
+                Quaternion q = syncedOriginRotation;
+                SectorMath.RemoteOrientation(q.x, q.y, q.z, q.w, -localSector,
                     out float qx, out float qy, out float qz, out float qw);
                 stationTransform.position = new Vector3(rx, ry, rz);
                 stationTransform.rotation = new Quaternion(qx, qy, qz, qw);
