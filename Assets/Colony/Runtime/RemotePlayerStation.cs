@@ -20,6 +20,7 @@ namespace Colony
 
         private VRCPlayerApi owner;
         private bool inStation;
+        private float logTimer;
 
         private void Start()
         {
@@ -82,6 +83,14 @@ namespace Colony
                     out float qx, out float qy, out float qz, out float qw);
                 stationTransform.position = new Vector3(rx, ry, rz);
                 stationTransform.rotation = new Quaternion(qx, qy, qz, qw);
+                logTimer -= Time.deltaTime;
+                if (logTimer <= 0f)
+                {
+                    logTimer = 2f;
+                    Debug.Log("[RRP] owner=" + owner.playerId + " syncedSector=" + syncedSector
+                        + " origin=" + p + " station=" + stationTransform.position
+                        + " ownerPos=" + owner.GetPosition() + " inStation=" + inStation);
+                }
             }
         }
     }
