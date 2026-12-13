@@ -9,6 +9,7 @@ namespace Colony
     {
         public float radius;
         public Transform structurePivot;
+        public Transform spokePivot;
         [HideInInspector] public int logicalSector;
         private float readyAt;
 
@@ -35,7 +36,10 @@ namespace Colony
             player.SetVelocity(new Vector3(vx, vy, v.z));
             logicalSector = SectorMath.Advance(logicalSector, direction);
             // Absolute angle avoids accumulating drift over successive laps.
-            structurePivot.rotation = Quaternion.AngleAxis(logicalSector * SectorMath.Step, Vector3.forward);
+            // Axial structures rotate with the player to preserve their relative pose;
+            // spokes rotate the other way so none enters the walkable sector.
+            structurePivot.rotation = Quaternion.AngleAxis(-logicalSector * SectorMath.Step, Vector3.forward);
+            if (spokePivot) spokePivot.rotation = Quaternion.AngleAxis(logicalSector * SectorMath.Step, Vector3.forward);
         }
     }
 }

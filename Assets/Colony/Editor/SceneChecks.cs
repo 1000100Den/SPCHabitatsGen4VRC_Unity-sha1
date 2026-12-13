@@ -54,12 +54,15 @@ namespace Colony
             var pivot = Child("CenterStructurePivot");
             pivot.gameObject.isStatic = false;
             pivot.position = new Vector3(0, radius, 0);
+            var spokePivot = Child("SpokePivot");
+            spokePivot.gameObject.isStatic = false;
+            spokePivot.position = new Vector3(0, radius, 0);
             foreach (var group in nodes.Where(g => IsCenterStructure(g.Key)))
             foreach (var module in group)
             {
                 if (module.GetComponentInChildren<Collider>(true))
                     throw new InvalidOperationException("Collider in moving structure " + module.name);
-                module.SetParent(pivot, true);
+                module.SetParent(group.Key.StartsWith("MOD_SPOKE_", StringComparison.Ordinal) ? spokePivot : pivot, true);
                 foreach (var part in module.GetComponentsInChildren<Transform>(true))
                     part.gameObject.isStatic = false;
             }
@@ -73,6 +76,7 @@ namespace Colony
                 throw new InvalidOperationException("Missing SectorTeleport UdonSharp program. See README.");
             teleport.radius = radius;
             teleport.structurePivot = pivot;
+            teleport.spokePivot = spokePivot;
             UdonSharpEditorUtility.CopyProxyToUdon(teleport);
             report.measurements["walkableHalfAngleDeg"] = SectorMath.HalfAngle;
         }
