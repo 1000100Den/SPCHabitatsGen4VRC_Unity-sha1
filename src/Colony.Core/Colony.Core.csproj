@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Assets/Colony/Editor/Core/**/*.cs" />
+    <Compile Include="../../Assets/Colony/Runtime/SectorMath.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
 </Project>
