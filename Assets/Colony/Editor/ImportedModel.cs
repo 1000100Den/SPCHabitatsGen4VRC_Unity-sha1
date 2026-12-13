@@ -27,6 +27,12 @@ namespace Colony
         }
 
         static Vector3 V(JToken a) => new Vector3((float)a[0], (float)a[1], (float)a[2]);
+        static Quaternion Rotation(JToken item)
+        {
+            var q = Sidecar.Rotation(item);
+            return new Quaternion(q.x, q.y, q.z, q.w);
+        }
+
         static double[] Values(Vector3 v) => new double[] { v.x, v.y, v.z };
 
         Transform One(string name)
@@ -53,7 +59,12 @@ namespace Colony
         public void Measure(bool golden)
         {
             Identity(root.transform);
-            Identity(One("COLONY_ROOT"));
+            var colony = One("COLONY_ROOT");
+            Identity(colony);
+            // Count FBX nodes before creating JSON boxes or descriptor objects.
+            if (colony && data != null)
+                report.Equal("objects", (int)data["expected"]["objects"],
+                    colony.GetComponentsInChildren<Transform>(true).Length);
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
                 if (!t.localScale.Equals(Vector3.one))
                     report.Check(t.name + " local scale", Values(Vector3.one), Values(t.localScale), false);
@@ -64,6 +75,11 @@ namespace Colony
             foreach (var r in visible) bounds.Encapsulate(r.bounds);
             if (data != null)
             {
+                foreach (var marker in data["markers"])
+                {
+                    var t = One((string)marker["id"]);
+                    if (t) Golden.Compare(report, "sidecar " + t.name, marker["position"].ToObject<double[]>(), Values(t.position));
+                }
                 Golden.Compare(report, "bounds.min", data["bounds"]["min"].ToObject<double[]>(), Values(bounds.min));
                 Golden.Compare(report, "bounds.max", data["bounds"]["max"].ToObject<double[]>(), Values(bounds.max));
             }
@@ -87,16 +103,11 @@ namespace Colony
                 }
                 return;
             }
-            foreach (var m in data["modules"])
+            foreach (var key in new[] { "modules", "zones", "spawns" })
+            foreach (var item in data[key])
             {
-                var t = One((string)m["objectName"]);
-                if (t) Golden.Compare(report, t.name, m["pivot"].ToObject<double[]>(), Values(t.position));
-            }
-            foreach (var z in data["zones"]) One("ZONE_" + z["id"]);
-            foreach (var s in data["spawns"])
-            {
-                var t = One((string)s["emptyName"]);
-                if (t) Golden.Compare(report, t.name, s["position"].ToObject<double[]>(), Values(t.position));
+                var t = One((string)item["id"]);
+                if (t) Golden.Compare(report, t.name, item["position"].ToObject<double[]>(), Values(t.position));
             }
         }
 
@@ -109,7 +120,7 @@ namespace Colony
                     StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
             }
             var expectedProxies = new HashSet<string>(data["colliders"]
-                .Where(c => (string)c["kind"] == "mesh").Select(c => (string)c["objectName"]));
+                .Where(c => (string)c["type"] == "mesh").Select(c => (string)c["id"]));
             foreach (var group in nodes)
                 if (group.Key.StartsWith("COL_", StringComparison.Ordinal) && !expectedProxies.Contains(group.Key))
                     report.Check("Orphan proxy", "declared mesh", group.Key, false);
@@ -118,16 +129,10 @@ namespace Colony
                 if (Proxy(r)) report.Check("Visible collider proxy", "none", r.name, false);
 
             var spawns = data["spawns"].Select(s => {
-                var t = nodes[(string)s["emptyName"]].Single();
-                t.SetPositionAndRotation(V(s["position"]), Quaternion.Euler(0, (float)s["yawDeg"], 0));
+                var t = nodes[(string)s["id"]].Single();
+                t.SetPositionAndRotation(V(s["position"]), Rotation(s));
                 return t;
             }).ToArray();
-            foreach (var l in data["lights"])
-            {
-                // Retain the semantic point for lookup without enabling lighting.
-                var point = Child("LIGHT_" + l["id"]);
-                point.position = V(l["position"]);
-            }
             Physics.SyncTransforms();
             AuditPhysics(spawns);
             var renderers = root.GetComponentsInChildren<Renderer>(true);
@@ -161,7 +166,7 @@ namespace Colony
         void AuditSurfaces(Renderer[] renderers)
         {
             var counts = new Counts { renderers = renderers.Length };
-            var surfaces = data["materials"].ToDictionary(m => (string)m["name"]);
+            var surfaces = data["materials"].ToDictionary(m => (string)m["id"]);
             var used = new HashSet<string>();
             foreach (var r in renderers)
             {
@@ -177,12 +182,15 @@ namespace Colony
                 }
             }
             counts.materials = used.Count;
+            long largestProxy = 0;
             foreach (var m in root.GetComponentsInChildren<MeshCollider>(true))
             {
                 var n = Triangles(m.sharedMesh);
                 counts.colliderTriangles += n;
+                largestProxy = Math.Max(largestProxy, n);
                 report.Check(m.name + " proxy triangles ≤", Limits.ProxyTriangles, n, n <= Limits.ProxyTriangles);
             }
+            report.Equal("largestProxy", (long)data["expected"]["largestProxy"], largestProxy);
             report.Budget(counts, data["expected"].ToObject<Counts>());
             report.measurements["drawCallsEstimate"] = counts.renderers * counts.materialSlots;
             foreach (string name in surfaces.Keys)
@@ -191,7 +199,7 @@ namespace Colony
 
         void MapSurfaces(Renderer[] renderers)
         {
-            var surfaces = data["materials"].ToDictionary(m => (string)m["name"]);
+            var surfaces = data["materials"].ToDictionary(m => (string)m["id"]);
             var sky = ColonySceneBuilder.Load<Material>("Stars.mat");
             if (!sky.shader || !sky.shader.isSupported || !sky.shader.name.StartsWith("Skybox/"))
                 throw new InvalidOperationException("Stars.mat must use a supported skybox shader");
@@ -199,23 +207,20 @@ namespace Colony
             if (!shader || !shader.isSupported) throw new InvalidOperationException("Missing Standard Unlit shader");
             var mapped = new Dictionary<string, Material>();
             var textures = new HashSet<Texture>();
+            foreach (var path in data["textures"])
+            {
+                var texture = ColonySceneBuilder.Load<Texture2D>((string)path);
+                if (texture.width > 2048 || texture.height > 2048)
+                    throw new InvalidOperationException("Texture exceeds PC limit: " + path);
+                textures.Add(texture);
+            }
             foreach (string name in surfaces.Keys)
             {
                 var spec = surfaces[name];
-                var color = spec["baseColor"];
+                var color = spec["color"];
                 var mat = new Material(shader) { name = name };
-                mat.color = new Color((float)color[0], (float)color[1], (float)color[2], (float)color[3]).gamma;
+                mat.color = new Color((float)color[0], (float)color[1], (float)color[2], 1f).gamma;
                 mat.SetInt("_Cull", (int)((bool)spec["doubleSided"] ? CullMode.Off : CullMode.Back));
-                foreach (var entry in spec["textures"])
-                {
-                    string path = entry.Type == JTokenType.String ? (string)entry : (string)entry["file"];
-                    if (mat.mainTexture != null || path == null || !path.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidOperationException("Expected one external base colour PNG: " + name);
-                    mat.mainTexture = ColonySceneBuilder.Load<Texture2D>(path);
-                    textures.Add(mat.mainTexture);
-                }
-                if (mat.mainTexture && (mat.mainTexture.width > 2048 || mat.mainTexture.height > 2048))
-                    throw new InvalidOperationException("Texture exceeds PC limit: " + name);
                 mapped.Add(name, mat);
             }
             if (!AssetDatabase.IsValidFolder("Assets/Colony/Generated"))

@@ -1,0 +1,36 @@
+{
+  "schema": "space-colony-boundary",
+  "schemaVersion": "0.2.0",
+  "root": "COLONY_ROOT",
+  "gravityMode": "unity-down",
+  "modelFile": "golden.fbx",
+  "modelSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "generation": {"generator": "SPCHabitatsGen4VRC_Blender", "version": "0.2.0", "blenderVersion": "4.x", "seed": 0, "parameters": {}, "exporter": {"filepath": "golden.fbx", "check_existing": false, "axis_forward": "Y", "axis_up": "Z", "global_scale": 1.0, "apply_unit_scale": true, "apply_scale_options": "FBX_SCALE_UNITS", "use_space_transform": true, "bake_space_transform": false, "bake_anim": false, "mesh_smooth_type": "OFF", "use_triangles": true, "colors_type": "LINEAR", "path_mode": "RELATIVE", "embed_textures": false}},
+  "modules": [
+    {"id": "MOD_CUBE", "position": [0, 0, 0], "material": "MAT_CUBE", "triangles": 12},
+    {"id": "MOD_FIN", "position": [0, 0, 0], "material": "MAT_FIN", "triangles": 12},
+    {"id": "MOD_X", "position": [0, 0, 0], "material": "MAT_X", "triangles": 12},
+    {"id": "MOD_Y", "position": [0, 0, 0], "material": "MAT_Y", "triangles": 12},
+    {"id": "MOD_Z", "position": [0, 0, 0], "material": "MAT_Z", "triangles": 12}
+  ],
+  "colliders": [],
+  "zones": [],
+  "spawns": [],
+  "markers": [
+    {"id": "MARK_CUBE", "position": [0, 0.5, 0]},
+    {"id": "MARK_FIN", "position": [0, 0.5, 0.75]},
+    {"id": "MARK_X", "position": [2, 0, 0]},
+    {"id": "MARK_Y", "position": [0, 3, 0]},
+    {"id": "MARK_Z", "position": [0, 0, 4]}
+  ],
+  "materials": [
+    {"id": "MAT_CUBE", "color": [1, 1, 1], "shader": "unlit", "vertexColor": "AO", "doubleSided": false},
+    {"id": "MAT_FIN", "color": [1, 1, 0], "shader": "unlit", "vertexColor": "AO", "doubleSided": false},
+    {"id": "MAT_X", "color": [1, 0, 0], "shader": "unlit", "vertexColor": "AO", "doubleSided": false},
+    {"id": "MAT_Y", "color": [0, 1, 0], "shader": "unlit", "vertexColor": "AO", "doubleSided": false},
+    {"id": "MAT_Z", "color": [0, 0, 1], "shader": "unlit", "vertexColor": "AO", "doubleSided": false}
+  ],
+  "textures": [],
+  "expected": {"objects": 11, "triangles": 60, "renderers": 5, "slots": 5, "materials": 5, "colliderTriangles": 0, "largestProxy": 0},
+  "bounds": {"min": [-0.5, -0.05, -0.5], "max": [2.05, 3.05, 4.05]}
+}

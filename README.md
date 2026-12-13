@@ -76,19 +76,12 @@ Golden はシーンを保存しない。Build は空の新規シーンで実行�
 
 ## 実機で照合する点
 
-- [境界仕様](docs/boundary-spec-v0.1.md) と [ブリーフ](docs/brief.md) の差異は
-  今回のアンリット方針を優先する。ライトは位置照合用の空オブジェクトとして残し、
-  音声、ミラー、ポータル、ライトマップ UV、接線生成は無効。頂点色用に組み込み
-  Particles/Standard Unlit を使用する。metallic と roughness は範囲検証のみ。
-- テクスチャの具体的な項目構造は正常例が空配列のため未確定。
-  現状はマテリアルごとにベースカラー PNG 1枚まで（相対パス文字列または file キー）。
-  星空素材は同梱しない。validation-a.json は JSON オブジェクトとして読み込み、
-  レポートに記録する。A 側の合否形式は未確定。FBX の SHA-256 は直接照合する。
-- 各ゾーンの AABB 底面を歩行領域とし、カプセル直径以下の間隔でセル中心を検査する。
-  100% はサンプル点での命中率。レイヤー監査は生成階層を対象とする。
-  スロット数は全レンダラーの sharedMaterials.Length の合計。正常例の
-  rendererCount 38、materialSlots 11 は各レンダラーが1スロット以上なら両立しない。
-  実 FBX で A 側の集計単位を確認する。差異があれば不合格のまま報告する。
+- [境界仕様 v0.2](docs/boundary-spec-v0.1.md) と [ブリーフ](docs/brief.md) に従う。
+  頂点色 AO 用に Particles/Standard Unlit を使用する。外部 PNG はトップレベルの
+  textures で列挙し、現行出力は空。材質への割当規約は未定。星空素材は同梱しない。
+- validation-a.json をレポートに記録し、FBX の SHA-256 は直接照合する。
+  ゾーンは位置のみを照合し、最下部デッキ上の各スポーンで床とクリアランスを検査する。
+  スロット数は全レンダラーの sharedMaterials.Length の合計。
 - SDK の spawns、spawnOrder、RespawnHeightY は SerializedObject で書き込み、
   読み戻して確認する。フィールド名や列挙値が異なる場合は停止する。
   Unity 上のコンパイル、SDK 検証、星空・AO の見え方、実 FBX の計測はクラウドでは未実施。

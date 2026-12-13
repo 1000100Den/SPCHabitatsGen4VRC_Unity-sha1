@@ -8,6 +8,15 @@ namespace Colony
 {
     public static class Sidecar
     {
+        public const string SpawnOrder = "Sequential";
+        public static double RespawnHeight(JToken root) => (double)root["bounds"]["min"][1] - 10;
+
+        public static (float x, float y, float z, float w) Rotation(JToken item)
+        {
+            var q = item["rotation"];
+            return ((float)q[0], (float)q[1], (float)q[2], (float)q[3]);
+        }
+
         public static void Version(string value, Report report)
         {
             const string number = "(0|[1-9][0-9]*)";
@@ -17,8 +26,8 @@ namespace Colony
             bool valid = m.Success && m.Groups[1].Value == "0";
             if (!valid) report.Error("unsupported-version", "$.schemaVersion", "0.x.y", value);
             else report.Check("schemaVersion", "0.x.y", value, true);
-            if (valid && m.Groups[2].Value != "0" && m.Groups[2].Value != "1")
-                report.Check("new minor", "0.1.0", value, false, true);
+            if (valid && m.Groups[2].Value != "0" && m.Groups[2].Value != "1" && m.Groups[2].Value != "2")
+                report.Check("new minor", "0.2.0", value, false, true);
         }
 
         public static JObject Parse(string json, Report report)
@@ -96,9 +105,6 @@ namespace Colony
                 return n;
             }
 
-            double Number(JToken o, string key, bool positive = false, bool unit = false) =>
-                Numeric(Field(o, key, JTokenType.Float), positive, unit);
-
             void Vector(JToken o, string key, int size = 3, bool positive = false, bool unit = false)
             {
                 var a = Array(o, key);
@@ -116,27 +122,28 @@ namespace Colony
                         box["min"][i], "< " + box["max"][i]);
             }
 
-            IEnumerable<JToken> Items(JToken root, string key, string idKey = "id")
+            readonly HashSet<string> ids = new HashSet<string>();
+
+            IEnumerable<JToken> Items(JToken root, string key, string prefix, params string[] keys)
             {
-                var seen = new HashSet<string>();
                 foreach (var item in Array(root, key))
                 {
                     Require(item.Type == JTokenType.Object, "type-mismatch", item, "object");
-                    switch (key)
-                    {
-                        case "materials": Keys(item, "name", "baseColor", "metallic", "roughness", "doubleSided", "textures"); break;
-                        case "lights": Keys(item, "id", "type", "position", "color", "intensity", "rangeM", "mode"); break;
-                        case "modules": Keys(item, "id", "objectName", "zone", "pivot", "triangles", "static", "openShell"); break;
-                        case "spawns": Keys(item, "id", "position", "yawDeg", "emptyName"); break;
-                        case "zones": Keys(item, "id", "bounds", "up", "gravityMode", "audio", "lights"); break;
-                        case "colliders": Keys(item, "id", "kind", "objectName", "walkable", "convex", "center", "size", "rotationEulerDeg", "radius", "height", "axis"); break;
-                    }
-                    var id = Text(item, idKey);
-                    string pattern = idKey == "id" ? "^[a-z0-9]+(-[a-z0-9]+)*\\z" : "^MAT_[a-z0-9]+(-[a-z0-9]+)*\\z";
-                    Require(Regex.IsMatch(id, pattern), "invalid-id-format", item[idKey], pattern);
-                    Require(seen.Add(id), "duplicate-id", item[idKey], "unique in " + key);
+                    if (keys.Length > 0) Keys(item, keys);
+                    var id = Text(item, "id");
+                    string pattern = "^" + prefix + "_[A-Z0-9_]+\\z";
+                    Require(Regex.IsMatch(id, pattern), "invalid-id-format", item["id"], pattern);
+                    Require(ids.Add(id), "duplicate-id", item["id"], "unique id");
                     yield return item;
                 }
+            }
+
+            void Quaternion(JToken item)
+            {
+                Vector(item, "rotation", 4);
+                var q = Rotation(item);
+                float norm = q.x*q.x + q.y*q.y + q.z*q.z + q.w*q.w;
+                Require(Math.Abs(norm - 1) <= 1e-5f, "invalid-value", item["rotation"], "unit quaternion xyzw");
             }
 
             void Budget(JToken token, long limit)
@@ -151,140 +158,98 @@ namespace Colony
                 Fixed(root, "schema", "space-colony-boundary");
                 Version(Text(root, "schemaVersion"), report);
                 if (!report.passed) return;
+                Fixed(root, "root", "COLONY_ROOT");
+                Fixed(root, "gravityMode", "unity-down", "invalid-enum");
+                var file = Text(root, "modelFile");
+                bool golden = file == "golden.fbx";
+                Require(golden || file == "colony.fbx", "invalid-value", root["modelFile"], "colony.fbx or golden.fbx");
+                Require(Regex.IsMatch(Text(root, "modelSha256"), "^[0-9a-f]{64}\\z"),
+                    "invalid-format", root["modelSha256"], "64 lowercase hex characters");
                 var generation = Obj(root, "generation");
-                Keys(generation, "id", "generator", "generatorVersion", "blenderVersion", "seed", "parameters", "exporter", "modelFile", "modelSha256");
-                foreach (string key in new[] { "id", "generator", "generatorVersion", "blenderVersion", "modelFile" })
+                Keys(generation, "generator", "version", "blenderVersion", "seed", "parameters", "exporter");
+                foreach (string key in new[] { "generator", "version", "blenderVersion" })
                     Require(Text(generation, key).Length > 0, "invalid-format", generation[key], "nonempty string");
                 Field(generation, "seed", JTokenType.Integer);
                 Obj(generation, "parameters");
-                var exporter = Obj(generation, "exporter");
-                Keys(exporter, "format", "kwargs");
-                Fixed(exporter, "format", "fbx");
-                Obj(exporter, "kwargs");
-                Require(Regex.IsMatch(Text(generation, "modelSha256"), "^[0-9a-f]{64}\\z"),
-                    "invalid-format", generation["modelSha256"], "64 lowercase hex characters");
-
-                var frame = (JObject)Obj(root, "frame");
-                Keys(frame, "units", "up", "forward", "handedness", "origin");
-                Fixed(frame, "units", "metre");
-                Fixed(frame, "up", "+Y");
-                Fixed(frame, "forward", "+Z");
-                Fixed(frame, "handedness", "left");
-                Fixed(frame, "origin", "colony centre axis at main deck floor");
-                var scale = Obj(root, "scaleReference");
-                Keys(scale, "humanHeightM", "doorHeightM");
-                Number(scale, "humanHeightM", true);
-                Number(scale, "doorHeightM", true);
-                Bounds(Obj(root, "bounds"));
+                Obj(generation, "exporter");
+                var bounds = Obj(root, "bounds");
+                Bounds(bounds);
                 var expected = Obj(root, "expected");
-                Keys(expected, "triangleCount", "rendererCount", "materialSlots", "colliderTriangles");
-                Budget(Field(expected, "triangleCount", JTokenType.Integer), Limits.Triangles);
-                Budget(Field(expected, "rendererCount", JTokenType.Integer), Limits.Renderers);
-                Budget(Field(expected, "materialSlots", JTokenType.Integer), Limits.Slots);
-                Budget(Field(expected, "colliderTriangles", JTokenType.Integer), Limits.ColliderTriangles);
+                Keys(expected, "objects", "triangles", "renderers", "slots", "materials", "colliderTriangles", "largestProxy");
+                void Count(string key, long limit) => Budget(Field(expected, key, JTokenType.Integer), limit);
+                Count("objects", long.MaxValue);
+                Count("triangles", Limits.Triangles);
+                Count("renderers", Limits.Renderers);
+                Count("slots", Limits.Slots);
+                Count("materials", Limits.Materials);
+                Count("colliderTriangles", Limits.ColliderTriangles);
+                Count("largestProxy", Limits.ProxyTriangles);
+
+                foreach (var tex in Array(root, "textures"))
+                    Require(tex.Type == JTokenType.String && ((string)tex).EndsWith(".png", StringComparison.OrdinalIgnoreCase)
+                        && !((string)tex).Contains("..") && !((string)tex).StartsWith("/") && !((string)tex).Contains("\\"),
+                        "invalid-format", tex, "relative PNG path");
                 Budget(Array(root, "materials"), Limits.Materials);
-                foreach (var m in Items(root, "materials", "name"))
+                var materials = new HashSet<string>();
+                foreach (var m in Items(root, "materials", "MAT", "id", "color", "shader", "vertexColor", "doubleSided"))
                 {
-                    Vector(m, "baseColor", 4, unit: true);
-                    Number(m, "metallic", unit: true);
-                    Number(m, "roughness", unit: true);
+                    materials.Add((string)m["id"]);
+                    Vector(m, "color", unit: true);
+                    Fixed(m, "shader", "unlit");
+                    Fixed(m, "vertexColor", "AO");
                     Flag(m, "doubleSided");
-                    foreach (var tex in Array(m, "textures"))
-                    {
-                        string file = tex.Type == JTokenType.Object ? Text(tex, "file") :
-                            tex.Type == JTokenType.String ? (string)tex : "";
-                        Require(file.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
-                            && !file.Contains("..") && !file.StartsWith("/") && !file.Contains("\\"),
-                            "invalid-format", tex, "relative PNG path");
-                    }
                 }
-
-                var lights = new HashSet<string>();
-                foreach (var l in Items(root, "lights"))
+                Require(Array(root, "modules").Count > 0, "invalid-value", root["modules"], "nonempty");
+                foreach (var m in Items(root, "modules", "(MOD|EXT|INT)", "id", "position", "material", "triangles"))
                 {
-                    lights.Add((string)l["id"]);
-                    Text(l, "type");
-                    Text(l, "mode");
-                    Vector(l, "position");
-                    Vector(l, "color", unit: true);
-                    Number(l, "intensity");
-                    Number(l, "rangeM", true);
-                }
-                var zones = new HashSet<string>();
-                foreach (var z in Items(root, "zones"))
-                {
-                    zones.Add((string)z["id"]);
-                    Bounds(Obj(z, "bounds"));
-                    Vector(z, "up");
-                    Fixed(z, "gravityMode", "unity-down", "invalid-enum");
-                    foreach (var id in Array(z, "lights"))
-                        Require(id.Type == JTokenType.String && lights.Contains((string)id),
-                            "dangling-reference", id, "existing light id");
-                }
-                foreach (var m in Items(root, "modules"))
-                {
-                    var name = Text(m, "objectName");
-                    Require(Regex.IsMatch(name, "^(MOD|EXT|INT)_" + (string)m["id"] + "\\z"),
-                        "name-mismatch", m["objectName"], "MOD_/EXT_/INT_ + " + m["id"]);
-                    Require(zones.Contains(Text(m, "zone")), "dangling-reference", m["zone"], "existing zone id");
-                    Vector(m, "pivot");
+                    Vector(m, "position");
+                    Require(materials.Contains(Text(m, "material")), "dangling-reference", m["material"], "existing material id");
                     Budget(Field(m, "triangles", JTokenType.Integer), Limits.Triangles);
-                    Require(Flag(m, "static"), "invalid-value", m["static"], true);
                 }
-                foreach (var c in Items(root, "colliders")) Collider(c);
+                foreach (var z in Items(root, "zones", "ZONE", "id", "position")) Vector(z, "position");
+                foreach (var m in Items(root, "markers", "MARK", "id", "position")) Vector(m, "position");
+                bool floor = false;
+                foreach (var c in Items(root, "colliders", "COL"))
+                {
+                    var type = Text(c, "type");
+                    if (type == "mesh")
+                    {
+                        Keys(c, "id", "type", "position", "walkable", "triangles");
+                        Vector(c, "position");
+                        floor |= Flag(c, "walkable");
+                        Budget(Field(c, "triangles", JTokenType.Integer), Limits.ProxyTriangles);
+                    }
+                    else
+                    {
+                        Require(type == "box", "invalid-enum", c["type"], "mesh/box");
+                        Keys(c, "id", "type", "center", "size", "rotation");
+                        Vector(c, "center");
+                        Vector(c, "size", positive: true);
+                        Quaternion(c);
+                    }
+                }
                 var spawns = Array(root, "spawns");
-                Require(spawns.Count >= 2, "spawn-count", spawns, "≥2", spawns.Count);
-                foreach (var s in Items(root, "spawns"))
+                if (!golden)
                 {
-                    Fixed(s, "emptyName", "SPAWN_" + s["id"], "name-mismatch");
-                    Vector(s, "position");
-                    Number(s, "yawDeg");
-                    bool inside = false;
-                    foreach (var z in root["zones"])
-                    {
-                        bool contained = true;
-                        for (int i = 0; i < 3; i++)
-                        {
-                            double x = (double)s["position"][i];
-                            contained &= x >= (double)z["bounds"]["min"][i] && x <= (double)z["bounds"]["max"][i];
-                        }
-                        inside |= contained;
-                    }
-                    Require(inside, "spawn-outside-walkable", s["position"], "inside zone bounds");
+                    Require(floor, "invalid-value", root["colliders"], "walkable mesh");
+                    Require(Array(root, "zones").Count > 0, "invalid-value", root["zones"], "nonempty");
+                    Require(spawns.Count >= 2, "spawn-count", spawns, "≥2", spawns.Count);
+                    double y = RespawnHeight(root);
+                    report.measurements["respawnHeightY"] = y;
+                    report.measurements["spawnOrder"] = SpawnOrder;
+                    Require(y < -5, "respawn-too-high", bounds["min"][1], "respawnHeightY < -5", y);
                 }
-                var hints = Obj(root, "worldHints");
-                Keys(hints, "respawnHeightY", "spawnOrder", "mirrors", "portals");
-                double limit = (double)root["bounds"]["min"][1] - 5;
-                Require(Number(hints, "respawnHeightY") < limit, "respawn-too-high",
-                    hints["respawnHeightY"], "< " + limit);
-                Text(hints, "spawnOrder");
-                Array(hints, "mirrors");
-                Array(hints, "portals");
-            }
+                else Require(Array(root, "markers").Count >= 5, "invalid-value", root["markers"], "≥5 markers");
 
-            void Collider(JToken c)
-            {
-                Flag(c, "walkable");
-                var kind = Text(c, "kind");
-                if (kind == "mesh")
+                foreach (var s in Items(root, "spawns", "SPAWN", "id", "position", "rotation"))
                 {
-                    Fixed(c, "objectName", "COL_" + c["id"], "name-mismatch");
-                    Flag(c, "convex");
-                    return;
-                }
-                Require(kind == "box" || kind == "sphere" || kind == "capsule", "invalid-enum",
-                    c["kind"], "mesh/box/sphere/capsule");
-                Vector(c, "center");
-                if (kind == "box" || c["rotationEulerDeg"] != null) Vector(c, "rotationEulerDeg");
-                if (kind == "box") Vector(c, "size", positive: true);
-                else
-                {
-                    var radius = Number(c, "radius", true);
-                    if (kind == "capsule")
-                    {
-                        Require(Number(c, "height", true) >= 2 * radius, "value-out-of-range", c["height"], 2 * radius);
-                        Require(Regex.IsMatch(Text(c, "axis"), "^[XYZxyz]\\z"), "invalid-enum", c["axis"], "X/Y/Z");
-                    }
+                    Vector(s, "position");
+                    Quaternion(s);
+                    var p = s["position"];
+                    bool inside = (double)p[1] >= 0 && (double)p[1] <= Limits.SpawnReach;
+                    for (int i = 0; i < 3; i++)
+                        inside &= (double)p[i] >= (double)bounds["min"][i] && (double)p[i] <= (double)bounds["max"][i];
+                    Require(inside, "spawn-outside-walkable", p, "within bounds and 0–0.5 m above bottom deck");
                 }
             }
         }

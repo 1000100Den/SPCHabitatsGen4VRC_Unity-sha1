@@ -12,9 +12,9 @@ namespace Colony
     {
         void AddCollider(JToken spec)
         {
-            string name = "COL_" + spec["id"];
+            string name = (string)spec["id"];
             Collider collider;
-            if ((string)spec["kind"] == "mesh")
+            if ((string)spec["type"] == "mesh")
             {
                 var t = One(name);
                 if (!t) return;
@@ -23,38 +23,20 @@ namespace Colony
                 foreach (var renderer in t.GetComponentsInChildren<Renderer>(true))
                     Object.DestroyImmediate(renderer);
                 var proxy = t.gameObject.AddComponent<MeshCollider>();
-                proxy.convex = (bool)spec["convex"];
+                Golden.Compare(report, name, spec["position"].ToObject<double[]>(), Values(t.position));
+                proxy.convex = false;
                 proxy.sharedMesh = mesh.sharedMesh;
                 collider = proxy;
             }
             else
             {
                 var t = Child(name);
-                t.position = V(spec["center"]);
-                if (spec["rotationEulerDeg"] != null) t.eulerAngles = V(spec["rotationEulerDeg"]);
-                switch ((string)spec["kind"])
-                {
-                    case "box":
-                        var box = t.gameObject.AddComponent<BoxCollider>();
-                        box.size = V(spec["size"]);
-                        collider = box;
-                        break;
-                    case "sphere":
-                        var sphere = t.gameObject.AddComponent<SphereCollider>();
-                        sphere.radius = (float)spec["radius"];
-                        collider = sphere;
-                        break;
-                    case "capsule":
-                        var capsule = t.gameObject.AddComponent<CapsuleCollider>();
-                        capsule.direction = "XYZ".IndexOf(((string)spec["axis"]).ToUpperInvariant(), StringComparison.Ordinal);
-                        capsule.radius = (float)spec["radius"];
-                        capsule.height = (float)spec["height"];
-                        collider = capsule;
-                        break;
-                    default: throw new InvalidOperationException(name);
-                }
+                t.SetPositionAndRotation(V(spec["center"]), Rotation(spec));
+                var box = t.gameObject.AddComponent<BoxCollider>();
+                box.size = V(spec["size"]);
+                collider = box;
             }
-            if ((bool)spec["walkable"]) floors.Add(collider);
+            if ((bool?)spec["walkable"] == true) floors.Add(collider);
         }
 
         double? FloorDistance(Vector3 origin)
@@ -68,7 +50,7 @@ namespace Colony
         void AuditPhysics(Transform[] spawns)
         {
             if (floors.Count == 0) throw new InvalidOperationException("No walkable collider");
-            report.Respawn(floors.Min(c => c.bounds.min.y), (float)data["worldHints"]["respawnHeightY"]);
+            report.Respawn(floors.Min(c => c.bounds.min.y), (float)Sidecar.RespawnHeight(data));
             foreach (var spawn in spawns)
             {
                 var p = spawn.position;
@@ -76,25 +58,7 @@ namespace Colony
                     p + Vector3.up * Radius, p + Vector3.up * (Height - Radius),
                     Radius, Physics.AllLayers, QueryTriggerInteraction.Ignore));
             }
-            foreach (var zone in data["zones"])
-            {
-                var min = V(zone["bounds"]["min"]);
-                var max = V(zone["bounds"]["max"]);
-                // Cover each declared floor rectangle at capsule-diameter resolution.
-                int nx = Mathf.Max(1, Mathf.CeilToInt((max.x - min.x) / (2 * Radius)));
-                int nz = Mathf.Max(1, Mathf.CeilToInt((max.z - min.z) / (2 * Radius)));
-                long hits = 0;
-                for (int i = 0; i < nx; i++)
-                for (int j = 0; j < nz; j++)
-                {
-                    var p = new Vector3(Mathf.Lerp(min.x, max.x, (i + .5f) / nx), min.y + .1f,
-                        Mathf.Lerp(min.z, max.z, (j + .5f) / nz));
-                    if (FloorDistance(p).HasValue) hits++;
-                }
-                long total = (long)nx * nz;
-                report.Equal(zone["id"] + " walkable samples", total, hits);
-                report.measurements[zone["id"] + " coverage %"] = 100d * hits / total;
-            }
+            // Zone pivots describe the ring, not rectangular walkable areas.
             foreach (var obj in root.scene.GetRootGameObjects())
             {
                 foreach (var col in obj.GetComponentsInChildren<MeshCollider>(true))
@@ -146,11 +110,12 @@ namespace Colony
             for (int i = 0; i < spawns.Length; i++)
                 points.GetArrayElementAtIndex(i).objectReferenceValue = spawns[i];
             var order = Required("spawnOrder");
-            var requested = (string)data["worldHints"]["spawnOrder"];
+            var requested = Sidecar.SpawnOrder;
             int index = Array.FindIndex(order.enumNames, n => string.Equals(n, requested, StringComparison.OrdinalIgnoreCase));
             if (index < 0) throw new InvalidOperationException("Unsupported spawn order: " + requested);
             order.enumValueIndex = index;
-            float y = (float)data["worldHints"]["respawnHeightY"];
+            report.measurements["spawnOrder"] = order.enumNames[index];
+            float y = (float)Sidecar.RespawnHeight(data);
             Required("RespawnHeightY").floatValue = y;
             serialized.ApplyModifiedProperties();
             serialized.Update();

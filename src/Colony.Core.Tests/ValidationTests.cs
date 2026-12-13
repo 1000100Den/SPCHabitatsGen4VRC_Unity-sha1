@@ -74,7 +74,8 @@ public class ValidationTests
     [Theory]
     [InlineData("0.1.0", true, false)]
     [InlineData("0.1.1", true, false)]
-    [InlineData("0.2.0", true, true)]
+    [InlineData("0.2.0", true, false)]
+    [InlineData("0.3.0", true, true)]
     [InlineData("0.10.0-alpha.1+build", true, true)]
     [InlineData("1.0.0", false, false)]
     [InlineData("0.01.0", false, false)]
@@ -107,10 +108,10 @@ public class ValidationTests
     static JObject Standard() => JObject.Parse(File.ReadAllText(PathOf("valid/valid-01-torus-standard.json")));
 
     [Theory]
-    [InlineData("colliders[0].kind", "invalid-enum")]
-    [InlineData("colliders[0].objectName", "name-mismatch")]
-    [InlineData("modules[0].objectName", "name-mismatch")]
-    [InlineData("spawns[0].emptyName", "name-mismatch")]
+    [InlineData("colliders[0].type", "invalid-enum")]
+    [InlineData("colliders[0].id", "invalid-id-format")]
+    [InlineData("modules[0].id", "invalid-id-format")]
+    [InlineData("spawns[0].id", "invalid-id-format")]
     public void InvalidField(string path, string code)
     {
         var root = Standard();
@@ -130,6 +131,54 @@ public class ValidationTests
         if (code != "missing-required") Assert.NotNull(error.actual);
     }
 
+    [Theory]
+    [InlineData("valid-01-torus-standard.json", -57.45)]
+    [InlineData("valid-02-torus-outer400.json", -39.2)]
+    [InlineData("valid-03-torus-outer900.json", -75.7)]
+    public void DescriptorDefaults(string file, double expected)
+    {
+        var r = new Report();
+        var data = Sidecar.Parse(File.ReadAllText(PathOf("valid/" + file)), r);
+        Assert.NotNull(data);
+        Assert.Equal(expected, Sidecar.RespawnHeight(data), 6);
+        Assert.Equal("Sequential", r.measurements["spawnOrder"]);
+    }
+
+    [Theory]
+    [InlineData(0, 0, 0, true)]
+    [InlineData(0, .5, 0, true)]
+    [InlineData(0, .501, 0, false)]
+    [InlineData(0, -.001, 0, false)]
+    [InlineData(651, .1, 0, false)]
+    [InlineData(0, .1, 48, false)]
+    public void BottomDeck(double x, double y, double z, bool valid)
+    {
+        var source = Standard();
+        source["spawns"]![0]!["position"] = new JArray(x, y, z);
+        if (valid) Assert.NotNull(Sidecar.Parse(source.ToString(), new Report()));
+        else Reject(source.ToString(), "spawn-outside-walkable", "$.spawns[0].position");
+    }
+
+    [Fact]
+    public void SpawnRotationUsesXyzw()
+    {
+        var source = Standard();
+        source["spawns"]![0]!["rotation"] = new JArray(.1, -.2, .3, Math.Sqrt(.86));
+        var data = Sidecar.Parse(source.ToString(), new Report());
+        Assert.NotNull(data);
+        Assert.Equal((.1f, -.2f, .3f, (float)Math.Sqrt(.86)), Sidecar.Rotation(data["spawns"]![0]!));
+    }
+
+    [Theory]
+    [InlineData("[0,0,0]", "type-mismatch")]
+    [InlineData("[0,0,0,0]", "invalid-value")]
+    public void InvalidRotation(string json, string code)
+    {
+        var source = Standard();
+        source["spawns"]![0]!["rotation"] = JArray.Parse(json);
+        Reject(source.ToString(), code, "$.spawns[0].rotation");
+    }
+
     public static IEnumerable<object[]> Manifest()
     {
         var rows = File.ReadAllLines(PathOf("invalid/manifest.md")).Where(s => s.StartsWith("| invalid-")).ToArray();
@@ -147,13 +196,20 @@ public class ValidationTests
     [InlineData("valid-01-torus-standard.json")]
     [InlineData("valid-02-torus-outer400.json")]
     [InlineData("valid-03-torus-outer900.json")]
+    [InlineData("golden.colony.json")]
     public void ValidFixture(string file)
     {
         var r = new Report();
         var root = Sidecar.Parse(File.ReadAllText(PathOf("valid/" + file)), r);
         Assert.True(r.passed, r.Json());
         Assert.NotNull(root);
-        Assert.Equal((long)root["expected"]!["triangleCount"]!, root["expected"]!.ToObject<Counts>()!.triangles);
+        Assert.Equal("0.2.0", (string?)root["schemaVersion"]);
+        Assert.DoesNotContain(r.checks, c => c.warning);
+        var expected = root["expected"]!;
+        var counts = expected.ToObject<Counts>()!;
+        Assert.Equal((long)expected["triangles"]!, counts.triangles);
+        Assert.Equal((long)expected["slots"]!, counts.materialSlots);
+        Assert.Equal((long)expected["renderers"]!, counts.renderers);
     }
 }
 

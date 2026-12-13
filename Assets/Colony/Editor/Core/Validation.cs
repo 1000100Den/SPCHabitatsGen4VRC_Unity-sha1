@@ -73,9 +73,8 @@ namespace Colony
 
     public sealed class Counts
     {
-        [JsonProperty("triangleCount")] public long triangles;
-        [JsonProperty("rendererCount")] public long renderers;
-        public long materialSlots, colliderTriangles;
+        public long triangles, renderers, colliderTriangles;
+        [JsonProperty("slots")] public long materialSlots;
         public long? materials;
     }
 }

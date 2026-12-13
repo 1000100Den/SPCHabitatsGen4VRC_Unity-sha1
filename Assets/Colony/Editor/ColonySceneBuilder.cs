@@ -44,10 +44,17 @@ namespace Colony
                 {
                     data = Sidecar.Parse(File.ReadAllText(json), report);
                     if (data == null) return;
+                    report.Equal("scene model", "colony.fbx", (string)data["modelFile"]);
+                    if (!report.passed) return;
                     JObject validation = JObject.Parse(File.ReadAllText(Folder + "validation-a.json"));
                     report.measurements["validation-a"] = validation;
                 }
-                else if (File.Exists(json)) data = JObject.Parse(File.ReadAllText(json));
+                else if (File.Exists(json))
+                {
+                    data = Sidecar.Parse(File.ReadAllText(json), report);
+                    if (data == null) return;
+                    report.Equal("golden model", "golden.fbx", (string)data["modelFile"]);
+                }
 
                 using (var sha = SHA256.Create())
                 using (var stream = File.OpenRead(fbx))
@@ -57,8 +64,8 @@ namespace Colony
                     report.measurements["file"] = fbx;
                     if (data != null)
                     {
-                        report.Equal("modelFile", (string)data["generation"]?["modelFile"], Path.GetFileName(fbx));
-                        report.Equal("SHA256", (string)data["generation"]?["modelSha256"], hash);
+                        report.Equal("modelFile", (string)data["modelFile"], Path.GetFileName(fbx));
+                        report.Equal("SHA256", (string)data["modelSha256"], hash);
                         report.measurements["exporter"] = data["generation"]?["exporter"];
                     }
                 }
