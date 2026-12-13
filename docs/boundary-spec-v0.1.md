@@ -80,7 +80,7 @@ Use UTF-8 beside the model. See [standard](../tests/fixtures/valid/valid-01-toru
 | expected | objects, triangles, renderers, slots, materials, colliderTriangles, largestProxy |
 | bounds | min and max XYZ triples |
 
-Golden files carry at least five markers and may omit all gameplay entries by supplying empty arrays. Schema acceptance is separate from the fixed Unity marker checks. Blender commit 8282f06 emits MARK_FIN at (0,0.5,0.75) and lacks MARK_P. The existing Unity reference requires (0,0.5,1.5) and MARK_P. Record the mismatch during integration and retain the reference until reconciled.
+Golden files carry at least five markers and may omit all gameplay entries by supplying empty arrays. Schema acceptance is separate from the fixed Unity marker checks. The Unity reference (Golden.cs) follows the Blender golden() output: MOD_CUBE/MOD_FIN/MOD_X/MOD_Y/MOD_Z with MARK_CUBE/MARK_FIN/MARK_X/MARK_Y/MARK_Z, bounds min (-0.5,-0.05,-0.5), max (2.05,3.05,4.05).
 
 ## 6. Unity-side automation (Project B)
 

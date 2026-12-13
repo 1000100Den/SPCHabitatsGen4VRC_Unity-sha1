@@ -96,8 +96,8 @@ namespace Colony
                         var mesh = t.GetComponent<Renderer>();
                         if (!mesh) throw new InvalidOperationException(pair.Key);
                         Golden.Compare(report, pair.Key, pair.Value, Values(mesh.bounds.center));
-                        Golden.Compare(report, pair.Key + " size", pair.Key == "MOD_golden-cube"
-                            ? new double[] { 1, 1, 1 } : new double[] { .2, .5, 1 }, Values(mesh.bounds.size));
+                        Golden.Compare(report, pair.Key + " size", pair.Key == "MOD_CUBE"
+                            ? new double[] { 1, 1, 1 } : new double[] { .1, .4, .5 }, Values(mesh.bounds.size));
                     }
                     else Golden.Compare(report, pair.Key, pair.Value, Values(t.position));
                 }

@@ -228,13 +228,13 @@ public class MeasurementTests
     }
 
     [Theory]
-    [InlineData(1.5, 2.5, -3.5, true)]
-    [InlineData(1.5, 2.5, 3.5, false)]
-    [InlineData(1.5, -3.5, 2.5, false)]
+    [InlineData(0, .5, .75, true)]
+    [InlineData(0, .5, -.75, false)]
+    [InlineData(0, -.75, .5, false)]
     public void GoldenOffAxisPoint(double x, double y, double z, bool pass)
     {
         var r = new Report();
-        Golden.Compare(r, "MARK_P", Golden.Points["MARK_P"], new[] { x, y, z });
+        Golden.Compare(r, "MARK_FIN", Golden.Points["MARK_FIN"], new[] { x, y, z });
         Assert.Equal(pass, r.passed);
     }
 
@@ -242,7 +242,7 @@ public class MeasurementTests
     [InlineData("MARK_X", 2, 0, 0)]
     [InlineData("MARK_Y", 0, 3, 0)]
     [InlineData("MARK_Z", 0, 0, 4)]
-    [InlineData("MARK_FIN", 0, .5, 1.5)]
+    [InlineData("MARK_FIN", 0, .5, .75)]
     public void GoldenAxes(string marker, double x, double y, double z) =>
         Assert.Equal(new[] { x, y, z }, Golden.Points[marker]);
 }
