@@ -116,8 +116,7 @@ namespace Colony
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
             {
                 t.gameObject.layer = 0;
-                GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.BatchingStatic |
-                    StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
+                t.gameObject.isStatic = true;
             }
             var expectedProxies = new HashSet<string>(data["colliders"]
                 .Where(c => (string)c["type"] == "mesh").Select(c => (string)c["id"]));
@@ -148,7 +147,7 @@ namespace Colony
             if (nodes.Contains(name)) throw new InvalidOperationException("Duplicate node: " + name);
             var child = new GameObject(name);
             child.transform.SetParent(root.transform, false);
-            GameObjectUtility.SetStaticEditorFlags(child, StaticEditorFlags.BatchingStatic);
+            child.isStatic = true;
             return child.transform;
         }
 
