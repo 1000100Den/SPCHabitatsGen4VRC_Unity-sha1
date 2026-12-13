@@ -124,6 +124,7 @@ namespace Colony
                 if (group.Key.StartsWith("COL_", StringComparison.Ordinal) && !expectedProxies.Contains(group.Key))
                     report.Check("Orphan proxy", "declared mesh", group.Key, false);
             foreach (var c in data["colliders"]) AddCollider(c);
+            AddBarriers();
             foreach (var r in root.GetComponentsInChildren<Renderer>(true))
                 if (Proxy(r)) report.Check("Visible collider proxy", "none", r.name, false);
 

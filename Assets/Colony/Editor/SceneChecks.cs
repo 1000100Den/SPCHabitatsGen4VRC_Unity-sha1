@@ -39,6 +39,26 @@ namespace Colony
             if ((bool?)spec["walkable"] == true) floors.Add(collider);
         }
 
+        // Radial gravity is not implemented, so walking is limited to the
+        // bottom sector. Invisible walls cross the deck at +/-15 degrees.
+        void AddBarriers()
+        {
+            double tube = (double)data["bounds"]["max"][2];
+            double radius = (double)data["bounds"]["max"][0] - tube;
+            foreach (double sign in new[] { -1d, 1d })
+            {
+                double angle = sign * 15 * Math.PI / 180;
+                var deck = new Vector3((float)(radius * Math.Sin(angle)),
+                    (float)(radius * (1 - Math.Cos(angle))), 0);
+                var inward = new Vector3((float)-Math.Sin(angle), (float)Math.Cos(angle), 0);
+                var t = Child(sign < 0 ? "COL_BARRIER_L" : "COL_BARRIER_R");
+                t.SetPositionAndRotation(deck + inward * 5, Quaternion.Euler(0, 0, (float)(angle * 180 / Math.PI)));
+                var box = t.gameObject.AddComponent<BoxCollider>();
+                box.size = new Vector3(1, 10, (float)(2 * tube));
+            }
+            report.measurements["walkableHalfAngleDeg"] = 15;
+        }
+
         double? FloorDistance(Vector3 origin)
         {
             if (Physics.Raycast(origin, Vector3.down, out var hit, SpawnReach,
