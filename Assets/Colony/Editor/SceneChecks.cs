@@ -104,13 +104,24 @@ namespace Colony
             var station = stationObject.AddComponent(stationType);
             if (station == null)
                 throw new InvalidOperationException("Failed to add VRCStation: " + stationType.FullName);
+            // Set via SerializedObject so values persist into the scene.
+            var serialized = new SerializedObject(station);
+            var mobilityProp = serialized.FindProperty("playerMobility")
+                ?? serialized.FindProperty("PlayerMobility");
+            if (mobilityProp != null && mobilityProp.propertyType == SerializedPropertyType.Enum)
+            {
+                int mobileIndex = Array.IndexOf(mobilityProp.enumNames, "Mobile");
+                if (mobileIndex >= 0) mobilityProp.enumValueIndex = mobileIndex;
+            }
+            var seatedProp = serialized.FindProperty("seated");
+            if (seatedProp != null) seatedProp.boolValue = false;
+            var disableExitProp = serialized.FindProperty("disableStationExit");
+            if (disableExitProp != null) disableExitProp.boolValue = true;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
             var mobility = stationType.GetProperty("PlayerMobility");
-            if (mobility != null)
-                mobility.SetValue(station, Enum.Parse(mobility.PropertyType, "Mobile"));
-            var seated = stationType.GetProperty("seated");
-            if (seated != null) seated.SetValue(station, false);
-            var disableExit = stationType.GetProperty("disableStationExit");
-            if (disableExit != null) disableExit.SetValue(station, true);
+            if (mobility != null && mobility.GetValue(station)?.ToString() != "Mobile")
+                throw new InvalidOperationException(
+                    "Station PlayerMobility is " + mobility.GetValue(station) + ", expected Mobile.");
 
             var remote = template.gameObject.AddUdonSharpComponent<RemotePlayerStation>();
             var backing = UdonSharpEditorUtility.GetBackingUdonBehaviour(remote);
