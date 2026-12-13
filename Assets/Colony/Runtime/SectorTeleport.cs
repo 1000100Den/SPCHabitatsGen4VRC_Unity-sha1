@@ -10,6 +10,7 @@ namespace Colony
         public float radius;
         public Transform structurePivot;
         public Transform spokePivot;
+        public Transform buildingPivot;
         [HideInInspector] public int logicalSector;
         private float readyAt;
 
@@ -40,6 +41,7 @@ namespace Colony
             // spokes rotate the other way so none enters the walkable sector.
             structurePivot.rotation = Quaternion.AngleAxis(-logicalSector * SectorMath.Step, Vector3.forward);
             if (spokePivot) spokePivot.rotation = Quaternion.AngleAxis(logicalSector * SectorMath.Step, Vector3.forward);
+            if (buildingPivot) buildingPivot.rotation = Quaternion.AngleAxis(-logicalSector * SectorMath.Step, Vector3.forward);
         }
     }
 }

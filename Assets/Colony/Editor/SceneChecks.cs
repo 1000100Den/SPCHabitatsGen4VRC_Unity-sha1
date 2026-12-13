@@ -57,6 +57,18 @@ namespace Colony
             var spokePivot = Child("SpokePivot");
             spokePivot.gameObject.isStatic = false;
             spokePivot.position = new Vector3(0, radius, 0);
+            var buildingPivot = Child("BuildingPivot");
+            buildingPivot.gameObject.isStatic = false;
+            buildingPivot.position = new Vector3(0, radius, 0);
+            foreach (var group in nodes.Where(g =>
+                g.Key.StartsWith("MOD_BLOCK", StringComparison.Ordinal) ||
+                g.Key.StartsWith("COL_BLOCK", StringComparison.Ordinal)))
+            foreach (var module in group)
+            {
+                module.SetParent(buildingPivot, true);
+                foreach (var part in module.GetComponentsInChildren<Transform>(true))
+                    part.gameObject.isStatic = false;
+            }
             foreach (var group in nodes.Where(g => IsCenterStructure(g.Key)))
             foreach (var module in group)
             {
@@ -77,6 +89,7 @@ namespace Colony
             teleport.radius = radius;
             teleport.structurePivot = pivot;
             teleport.spokePivot = spokePivot;
+            teleport.buildingPivot = buildingPivot;
             UdonSharpEditorUtility.CopyProxyToUdon(teleport);
             AddRemotePlayerStation(radius, teleport);
             report.measurements["walkableHalfAngleDeg"] = SectorMath.HalfAngle;
