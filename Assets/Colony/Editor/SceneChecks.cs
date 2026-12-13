@@ -78,7 +78,42 @@ namespace Colony
             teleport.structurePivot = pivot;
             teleport.spokePivot = spokePivot;
             UdonSharpEditorUtility.CopyProxyToUdon(teleport);
+            AddRemotePlayerStation(radius, teleport);
             report.measurements["walkableHalfAngleDeg"] = SectorMath.HalfAngle;
+        }
+
+        // RRP template: one PlayerObject per player, each with a station.
+        void AddRemotePlayerStation(float radius, SectorTeleport teleport)
+        {
+            var template = Child("PlayerObjectTemplate");
+            template.gameObject.isStatic = false;
+            var playerObjectType = AppDomain.CurrentDomain.GetAssemblies()
+                .Select(a => a.GetType("VRC.SDK3.Components.VRCPlayerObject"))
+                .FirstOrDefault(t => t != null);
+            if (playerObjectType == null)
+                throw new InvalidOperationException("VRCPlayerObject component not found in SDK.");
+            template.gameObject.AddComponent(playerObjectType);
+
+            var stationObject = new GameObject("Station");
+            stationObject.transform.SetParent(template, false);
+            var station = stationObject.AddComponent<VRC.SDKBase.VRCStation>();
+            var stationType = station.GetType();
+            var mobility = stationType.GetProperty("playerMobility");
+            if (mobility != null)
+                mobility.SetValue(station, Enum.Parse(mobility.PropertyType, "Mobile"));
+            var seated = stationType.GetProperty("seated");
+            if (seated != null) seated.SetValue(station, false);
+            var disableExit = stationType.GetProperty("disableStationExit");
+            if (disableExit != null) disableExit.SetValue(station, true);
+
+            var remote = template.gameObject.AddUdonSharpComponent<RemotePlayerStation>();
+            var backing = UdonSharpEditorUtility.GetBackingUdonBehaviour(remote);
+            if (!backing || !backing.programSource)
+                throw new InvalidOperationException("Missing RemotePlayerStation UdonSharp program. See README.");
+            remote.radius = radius;
+            remote.stationTransform = stationObject.transform;
+            remote.sectorTeleport = teleport;
+            UdonSharpEditorUtility.CopyProxyToUdon(remote);
         }
 
         double? FloorDistance(Vector3 origin)
