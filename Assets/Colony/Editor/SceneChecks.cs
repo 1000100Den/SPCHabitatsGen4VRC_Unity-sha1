@@ -62,7 +62,9 @@ namespace Colony
             buildingPivot.position = new Vector3(0, radius, 0);
             foreach (var group in nodes.Where(g =>
                 g.Key.StartsWith("MOD_BLOCK", StringComparison.Ordinal) ||
-                g.Key.StartsWith("COL_BLOCK", StringComparison.Ordinal)))
+                g.Key.StartsWith("COL_BLOCK", StringComparison.Ordinal) ||
+                g.Key.StartsWith("MOD_TERRAIN", StringComparison.Ordinal) ||
+                g.Key.StartsWith("COL_TERRAIN", StringComparison.Ordinal)))
             foreach (var module in group)
             {
                 module.SetParent(buildingPivot, true);
