@@ -11,6 +11,9 @@ namespace Colony
         public Transform structurePivot;
         public Transform spokePivot;
         public Transform buildingPivot;
+        public Transform lightPivot;
+        private Quaternion lightBaseRotation;
+        private bool lightBaseCaptured;
         [HideInInspector] public int logicalSector;
         private float readyAt;
 
@@ -42,6 +45,11 @@ namespace Colony
             structurePivot.rotation = Quaternion.AngleAxis(-logicalSector * SectorMath.Step, Vector3.forward);
             if (spokePivot) spokePivot.rotation = Quaternion.AngleAxis(logicalSector * SectorMath.Step, Vector3.forward);
             if (buildingPivot) buildingPivot.rotation = Quaternion.AngleAxis(-logicalSector * SectorMath.Step, Vector3.forward);
+            if (lightPivot)
+            {
+                if (!lightBaseCaptured) { lightBaseRotation = lightPivot.rotation; lightBaseCaptured = true; }
+                lightPivot.rotation = Quaternion.AngleAxis(-logicalSector * SectorMath.Step, Vector3.forward) * lightBaseRotation;
+            }
         }
     }
 }
