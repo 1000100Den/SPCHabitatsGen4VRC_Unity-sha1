@@ -11,6 +11,7 @@ namespace Colony
 {
     internal sealed partial class ImportedModel
     {
+        SectorTeleport sectorTeleport;
         void AddCollider(JToken spec)
         {
             string name = (string)spec["id"];
@@ -92,8 +93,7 @@ namespace Colony
             teleport.structurePivot = pivot;
             teleport.spokePivot = spokePivot;
             teleport.buildingPivot = buildingPivot;
-            var sun = GameObject.Find("Directional Light");
-            if (sun) teleport.lightPivot = sun.transform;
+            sectorTeleport = teleport;
             UdonSharpEditorUtility.CopyProxyToUdon(teleport);
             AddRemotePlayerStation(radius, teleport);
             report.measurements["walkableHalfAngleDeg"] = SectorMath.HalfAngle;

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using UnityEditor;
+using UdonSharpEditor;
 using UnityEngine;
 using UnityEngine.Profiling;
 using UnityEngine.Rendering;
@@ -256,6 +257,9 @@ namespace Colony
                 sun.shadows = LightShadows.Soft;
                 sun.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
                 RenderSettings.sun = sun;
+                if (!sectorTeleport) throw new InvalidOperationException("Missing SectorTeleport for light rotation");
+                sectorTeleport.lightPivot = sun.transform;
+                UdonSharpEditorUtility.CopyProxyToUdon(sectorTeleport);
             }
             RenderSettings.skybox = sky;
             foreach (string key in RenderSettings.skybox.GetTexturePropertyNames())
