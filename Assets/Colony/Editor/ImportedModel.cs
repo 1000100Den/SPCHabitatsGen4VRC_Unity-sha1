@@ -203,8 +203,7 @@ namespace Colony
             var sky = ColonySceneBuilder.Load<Material>("Stars.mat");
             if (!sky.shader || !sky.shader.isSupported || !sky.shader.name.StartsWith("Skybox/"))
                 throw new InvalidOperationException("Stars.mat must use a supported skybox shader");
-            var shader = Shader.Find("Particles/Standard Unlit");
-            if (!shader || !shader.isSupported) throw new InvalidOperationException("Missing Standard Unlit shader");
+            var litNames = new HashSet<string>(surfaces.Keys.Where(key => Sidecar.IsLit(surfaces[key])));
             var mapped = new Dictionary<string, Material>();
             var textures = new HashSet<Texture>();
             foreach (var path in data["textures"])
@@ -218,9 +217,19 @@ namespace Colony
             {
                 var spec = surfaces[name];
                 var color = spec["color"];
+                bool twoSided = (bool)spec["doubleSided"];
+                // Built-in Standard hardcodes back-face culling. Standard Surface exposes _Cull.
+                string shaderName = !litNames.Contains(name) ? "Particles/Standard Unlit"
+                    : twoSided ? "Particles/Standard Surface" : "Standard";
+                var shader = Shader.Find(shaderName);
+                if (!shader || !shader.isSupported)
+                    throw new InvalidOperationException("Missing or unsupported shader: " + shaderName);
                 var mat = new Material(shader) { name = name };
                 mat.color = new Color((float)color[0], (float)color[1], (float)color[2], 1f).gamma;
-                mat.SetInt("_Cull", (int)((bool)spec["doubleSided"] ? CullMode.Off : CullMode.Back));
+                if (mat.HasProperty("_Cull"))
+                    mat.SetInt("_Cull", (int)(twoSided ? CullMode.Off : CullMode.Back));
+                if (shaderName == "Particles/Standard Surface")
+                    mat.SetShaderPassEnabled("GrabPass", false);
                 mapped.Add(name, mat);
             }
             if (!AssetDatabase.IsValidFolder("Assets/Colony/Generated"))
@@ -232,7 +241,22 @@ namespace Colony
                 if (!AssetDatabase.Contains(mat)) throw new InvalidOperationException("Material creation failed: " + path);
             }
             foreach (var r in renderers)
-                r.sharedMaterials = r.sharedMaterials.Select(m => mapped[m.name]).ToArray();
+            {
+                var slots = r.sharedMaterials;
+                r.sharedMaterials = slots.Select(m => mapped[m.name]).ToArray();
+                if (!slots.Any(m => litNames.Contains(m.name))) continue;
+                r.shadowCastingMode = ShadowCastingMode.On;
+                r.receiveShadows = true;
+            }
+            if (litNames.Count > 0)
+            {
+                var sun = new GameObject("Directional Light").AddComponent<Light>();
+                sun.type = LightType.Directional;
+                sun.lightmapBakeType = LightmapBakeType.Realtime;
+                sun.shadows = LightShadows.Soft;
+                sun.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+                RenderSettings.sun = sun;
+            }
             RenderSettings.skybox = sky;
             foreach (string key in RenderSettings.skybox.GetTexturePropertyNames())
                 if (RenderSettings.skybox.GetTexture(key)) textures.Add(RenderSettings.skybox.GetTexture(key));

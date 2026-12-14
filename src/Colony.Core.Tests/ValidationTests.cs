@@ -96,6 +96,39 @@ public class ValidationTests
         Assert.False(r.passed);
     }
 
+    [Theory]
+    [InlineData("unlit", "{}", false)]
+    [InlineData("lit", "{}", true)]
+    [InlineData("unlit", "{'shader':'lit'}", true)]
+    [InlineData("lit", "{'shader':'unlit'}", false)]
+    [InlineData("unlit", "{'lit':true}", true)]
+    [InlineData("lit", "{'lit':false}", false)]
+    [InlineData("unlit", "{'shader':'lit','lit':false}", true)]
+    public void MaterialLighting(string shader, string overrides, bool expected)
+    {
+        var root = Standard();
+        var material = root["materials"]![0]!;
+        material["shader"] = shader;
+        material["overrides"] = JObject.Parse(overrides);
+        var parsed = Sidecar.Parse(root.ToString(), new Report());
+        Assert.NotNull(parsed);
+        Assert.Equal(expected, Sidecar.IsLit(parsed["materials"]![0]!));
+    }
+
+    [Theory]
+    [InlineData("shader", "invalid-value")]
+    [InlineData("overrides.shader", "invalid-value")]
+    [InlineData("overrides.lit", "type-mismatch")]
+    public void RejectInvalidLighting(string path, string code)
+    {
+        var root = Standard();
+        var material = root["materials"]![0]!;
+        material["overrides"] = new JObject();
+        if (path == "shader") material["shader"] = "?";
+        else material["overrides"]![path.Split('.')[1]] = "?";
+        Reject(root.ToString(), code, "$.materials[0]." + path);
+    }
+
     [Fact]
     public void UnknownTopLevelFieldIsIgnored()
     {

@@ -11,6 +11,13 @@ namespace Colony
         public const string SpawnOrder = "Sequential";
         public static double RespawnHeight(JToken root) => (double)root["bounds"]["min"][1] - 10;
 
+        public static bool IsLit(JToken material)
+        {
+            var overrides = material["overrides"] as JObject;
+            if (overrides?["shader"] != null) return (string)overrides["shader"] == "lit";
+            return (bool?)overrides?["lit"] ?? ((string)material["shader"] == "lit");
+        }
+
         public static (float x, float y, float z, float w) Rotation(JToken item)
         {
             var q = item["rotation"];
@@ -78,6 +85,12 @@ namespace Colony
                 Require(value.Type == type || (type == JTokenType.Float && value.Type == JTokenType.Integer),
                     "type-mismatch", value, type.ToString());
                 return value;
+            }
+
+            void ValidateShader(JToken material)
+            {
+                var shader = Text(material, "shader");
+                Require(shader == "unlit" || shader == "lit", "invalid-value", material["shader"], "unlit or lit");
             }
 
             string Text(JToken o, string key) => (string)Field(o, key, JTokenType.String);
@@ -195,7 +208,12 @@ namespace Colony
                 {
                     materials.Add((string)m["id"]);
                     Vector(m, "color", unit: true);
-                    Fixed(m, "shader", "unlit");
+                    ValidateShader(m);
+                    if (m["overrides"] is JObject overrides)
+                    {
+                        if (overrides["shader"] != null) ValidateShader(overrides);
+                        if (overrides["lit"] != null) Flag(overrides, "lit");
+                    }
                     Fixed(m, "vertexColor", "AO");
                     Flag(m, "doubleSided");
                 }
