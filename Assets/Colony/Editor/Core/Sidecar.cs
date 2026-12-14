@@ -191,7 +191,7 @@ namespace Colony
                         "invalid-format", tex, "relative PNG path");
                 Budget(Array(root, "materials"), Limits.Materials);
                 var materials = new HashSet<string>();
-                foreach (var m in Items(root, "materials", "MAT", "id", "color", "shader", "vertexColor", "doubleSided"))
+                foreach (var m in Items(root, "materials", "MAT", "id", "color", "shader", "vertexColor", "doubleSided", "overrides"))
                 {
                     materials.Add((string)m["id"]);
                     Vector(m, "color", unit: true);
