@@ -169,7 +169,8 @@ namespace Colony
             }
             // Zone pivots describe the ring, not rectangular walkable areas.
             foreach (var col in root.GetComponentsInChildren<MeshCollider>(true))
-                if (!col.convex)
+                // Terrain slopes rotate with BuildingPivot, so they are not static.
+                if (!col.convex && !col.name.StartsWith("COL_TERRAIN", StringComparison.Ordinal))
                     report.Equal(col.name + " static concave mesh", true,
                         col.gameObject.isStatic && !col.attachedRigidbody);
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
