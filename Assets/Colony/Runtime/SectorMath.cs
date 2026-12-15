@@ -3,9 +3,27 @@ namespace Colony
     // Scalar operations shared by UdonSharp and the .NET tests.
     public static class SectorMath
     {
-        public const int HalfAngle = 15;
-        public const int Step = 2 * HalfAngle;
+        // One build-wide width for teleportation, synced poses and scene pivots.
+        public const float Step = 30f;
+        public const float HalfAngle = Step / 2f;
         public const float CooldownSeconds = 0.2f;
+
+        public static void ValidateWidth(float width)
+        {
+            // Udon cannot throw. The scene builder validates Step before use.
+#if !COMPILER_UDON
+            if (!(width > 0f) || 360.0 % width != 0 || 360.0 / width > int.MaxValue ||
+                (int)(360.0 / width) % 2 != 0)
+                throw new System.ArgumentOutOfRangeException(nameof(width), width,
+                    "Sector width must divide a full turn into an even number of sectors.");
+#endif
+        }
+
+        public static int SectorCount(float width = Step)
+        {
+            ValidateWidth(width);
+            return (int)(360.0 / width);
+        }
 
         public static float Radius(float minY, float maxX) => maxX + minY;
 
@@ -14,58 +32,66 @@ namespace Colony
             return (float)(System.Math.Atan2(x, radius - y) * (180.0 / System.Math.PI));
         }
 
-        public static int Crossing(float angle, float now, float readyAt)
+        public static int Crossing(float angle, float now, float readyAt, float width = Step)
         {
+            ValidateWidth(width);
+            float halfAngle = width / 2f;
             if (now < readyAt) return 0;
-            if (angle > HalfAngle) return 1;
-            if (angle < -HalfAngle) return -1;
+            if (angle > halfAngle) return 1;
+            if (angle < -halfAngle) return -1;
             return 0;
         }
 
-        public static int Advance(int sector, int direction)
+        public static int Advance(int sector, int direction, float width = Step)
         {
+            int half = SectorCount(width) / 2;
             int next = sector + direction;
-            if (next > 5) return -6;
-            if (next < -6) return 5;
+            if (next >= half) return -half;
+            if (next < -half) return half - 1;
             return next;
         }
 
-        // Rz(-direction * 30°). Z is unchanged. Use centerY = 0 for vectors.
+        // Rz(-direction * width). Z is unchanged. Use centerY = 0 for vectors.
         public static void Rotate(float x, float y, float centerY, int direction,
-            out float rx, out float ry)
+            out float rx, out float ry, float width = Step)
         {
-            const float cos = 0.8660254037844386f;
-            float sin = -direction * 0.5f;
+            ValidateWidth(width);
+            double angle = width * System.Math.PI / 180.0;
+            float cos = (float)System.Math.Cos(angle);
+            float sin = -direction * (float)System.Math.Sin(angle);
             rx = cos * x - sin * (y - centerY);
             ry = centerY + sin * x + cos * (y - centerY);
         }
 
         // Left-multiply the player quaternion by the world-space Z rotation.
         public static void RotateOrientation(float x, float y, float z, float w, int direction,
-            out float qx, out float qy, out float qz, out float qw)
+            out float qx, out float qy, out float qz, out float qw, float width = Step)
         {
-            const float cos = 0.9659258262890683f;
-            float sin = -direction * 0.2588190451025207f;
+            ValidateWidth(width);
+            double angle = width / 2.0 * System.Math.PI / 180.0;
+            float cos = (float)System.Math.Cos(angle);
+            float sin = -direction * (float)System.Math.Sin(angle);
             qx = cos * x - sin * y;
             qy = sin * x + cos * y;
             qz = cos * z + sin * w;
             qw = cos * w - sin * z;
         }
 
-        // Signed shortest distance from local to remote. Half a turn maps to -6.
-        public static int SectorDelta(int localSector, int remoteSector)
+        // Signed shortest distance from local to remote. Half a turn maps to the negative limit.
+        public static int SectorDelta(int localSector, int remoteSector, float width = Step)
         {
-            const int count = 360 / Step;
+            int count = SectorCount(width);
             int delta = (remoteSector - localSector) % count;
             if (delta >= count / 2) return delta - count;
             if (delta < -count / 2) return delta + count;
             return delta;
         }
 
-        // Rz(delta * Step) about (0, radius, 0).
+        // Rz(delta * width) about (0, radius, 0).
         public static void RemotePosition(float x, float y, float z, float radius, int delta,
-            out float rx, out float ry, out float rz)
+            out float rx, out float ry, out float rz, float width = Step)
         {
+            ValidateWidth(width);
             rz = z;
             if (delta == 0)
             {
@@ -74,7 +100,7 @@ namespace Colony
                 return;
             }
 
-            double angle = delta * (Step * System.Math.PI / 180.0);
+            double angle = delta * (width * System.Math.PI / 180.0);
             double cos = System.Math.Cos(angle);
             double sin = System.Math.Sin(angle);
             double offsetY = (double)y - radius;
@@ -82,11 +108,12 @@ namespace Colony
             ry = (float)(radius + sin * x + cos * offsetY);
         }
 
-        // World-space rotation: Rz(delta * Step) * remote orientation.
+        // World-space rotation: Rz(delta * width) * remote orientation.
         public static void RemoteOrientation(float x, float y, float z, float w, int delta,
-            out float qx, out float qy, out float qz, out float qw)
+            out float qx, out float qy, out float qz, out float qw, float width = Step)
         {
-            double halfAngle = delta * (HalfAngle * System.Math.PI / 180.0);
+            ValidateWidth(width);
+            double halfAngle = delta * (width / 2.0 * System.Math.PI / 180.0);
             double cos = System.Math.Cos(halfAngle);
             double sin = System.Math.Sin(halfAngle);
             qx = (float)(cos * x - sin * y);
@@ -97,15 +124,15 @@ namespace Colony
 
         // Undo accumulated teleport rotations to express the point in sector zero.
         public static void ToOrigin(float x, float y, float z, float radius, int sector,
-            out float ox, out float oy, out float oz)
+            out float ox, out float oy, out float oz, float width = Step)
         {
-            RemotePosition(x, y, z, radius, sector, out ox, out oy, out oz);
+            RemotePosition(x, y, z, radius, sector, out ox, out oy, out oz, width);
         }
 
         public static void FromOrigin(float ox, float oy, float oz, float radius, int sector,
-            out float x, out float y, out float z)
+            out float x, out float y, out float z, float width = Step)
         {
-            RemotePosition(ox, oy, oz, radius, -sector, out x, out y, out z);
+            RemotePosition(ox, oy, oz, radius, -sector, out x, out y, out z, width);
         }
     }
 }

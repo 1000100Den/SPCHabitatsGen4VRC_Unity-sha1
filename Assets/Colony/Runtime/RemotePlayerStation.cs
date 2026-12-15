@@ -68,11 +68,11 @@ namespace Colony
                     syncedSector = sectorTeleport.logicalSector;
                     Vector3 p = local.GetPosition();
                     SectorMath.ToOrigin(p.x, p.y, p.z, radius, syncedSector,
-                        out float ox, out float oy, out float oz);
+                        out float ox, out float oy, out float oz, SectorMath.Step);
                     syncedOriginPosition = new Vector3(ox, oy, oz);
                     Quaternion q = local.GetRotation();
                     SectorMath.RemoteOrientation(q.x, q.y, q.z, q.w, syncedSector,
-                        out float qx, out float qy, out float qz, out float qw);
+                        out float qx, out float qy, out float qz, out float qw, SectorMath.Step);
                     syncedOriginRotation = new Quaternion(qx, qy, qz, qw);
                 }
             }
@@ -82,10 +82,10 @@ namespace Colony
                 int localSector = sectorTeleport ? sectorTeleport.logicalSector : 0;
                 Vector3 p = syncedOriginPosition;
                 SectorMath.FromOrigin(p.x, p.y, p.z, radius, localSector,
-                    out float rx, out float ry, out float rz);
+                    out float rx, out float ry, out float rz, SectorMath.Step);
                 Quaternion q = syncedOriginRotation;
                 SectorMath.RemoteOrientation(q.x, q.y, q.z, q.w, -localSector,
-                    out float qx, out float qy, out float qz, out float qw);
+                    out float qx, out float qy, out float qz, out float qw, SectorMath.Step);
                 stationTransform.position = new Vector3(rx, ry, rz);
                 stationTransform.rotation = new Quaternion(qx, qy, qz, qw);
             }
