@@ -70,4 +70,79 @@ public class RemotePlayerTests
             Assert.True(Vector3.Distance(new Vector3(ox, oy, oz), new Vector3(nx, ny, nz)) < 0.0001f);
         }
     }
+
+    [Theory]
+    [InlineData(30)]
+    [InlineData(60)]
+    [InlineData(90)]
+    public void FirstPoseSnapsThenPositionAndAngleConverge(int fps)
+    {
+        Assert.Equal(1f, SectorMath.RemoteBlend(0, false));
+        Assert.Equal(0f, SectorMath.RemoteBlend(0, true));
+        float blend = SectorMath.RemoteBlend(1f / fps, true);
+        var target = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2);
+        var q = Quaternion.Identity;
+        var p = Vector3.Zero;
+        float distance = 1, angle = MathF.PI / 2;
+        for (int i = 1; i <= fps / 5; i++)
+        {
+            p = Vector3.Lerp(p, Vector3.UnitX, blend);
+            q = Quaternion.Slerp(q, target, blend);
+            float remaining = Vector3.Distance(p, Vector3.UnitX);
+            Quaternion error = Quaternion.Inverse(q) * target;
+            float radians = 2 * MathF.Atan2(MathF.Abs(error.Y), error.W);
+            Assert.True(remaining < distance && radians < angle);
+            distance = remaining;
+            angle = radians;
+            if (i == fps / 10)
+            {
+                Assert.InRange(distance, .049f, .051f);
+                Assert.InRange(angle * 180 / MathF.PI, 4.4f, 4.6f);
+            }
+        }
+        Assert.True(distance < .003f);
+        Assert.True(angle * 180 / MathF.PI < .25f);
+    }
+
+    private static Quaternion Turn(Quaternion q, int sectors)
+    {
+        SectorMath.RemoteOrientation(q.X, q.Y, q.Z, q.W, sectors,
+            out var x, out var y, out var z, out var w);
+        return new Quaternion(x, y, z, w);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(0, -1)]
+    [InlineData(5, 1)]
+    [InlineData(-6, -1)]
+    public void CrossingDuringSmoothingMatchesUninterruptedMotion(int sector, int direction)
+    {
+        int next = SectorMath.Advance(sector, direction);
+        float blend = SectorMath.RemoteBlend(1f / 60, true);
+        // Compare the same target encoded before and after the owner's teleport.
+        float x = direction * 100;
+        SectorMath.Rotate(x, 10, Radius, direction, out var tx, out var ty);
+        SectorMath.ToOrigin(x, 10, 7, Radius, sector, out var ox, out var oy, out var oz);
+        SectorMath.ToOrigin(tx, ty, 7, Radius, next, out var nx, out var ny, out var nz);
+        var start = new Vector3(ox, oy, oz - 1);
+        var p = Vector3.Lerp(start, new Vector3(nx, ny, nz), blend);
+        var facing = Quaternion.CreateFromYawPitchRoll(1, .4f, -.2f);
+        var q = Quaternion.Slerp(Turn(Quaternion.Identity, sector),
+            Turn(Turn(facing, -direction), next), blend);
+
+        // A crossing observer must see the full frame change on this very step.
+        foreach (int observer in new[] { sector, next })
+        {
+            SectorMath.FromOrigin(p.X, p.Y, p.Z, Radius, observer, out var a, out var b, out var c);
+            var expected = observer == sector ? new Vector3(x, 10, 6 + blend)
+                                             : new Vector3(tx, ty, 6 + blend);
+            Assert.True(Vector3.Distance(expected, new Vector3(a, b, c)) < .0001f);
+            var expectedRotation = Turn(Quaternion.Slerp(Quaternion.Identity, facing, blend),
+                observer == sector ? 0 : -direction);
+            var actual = Turn(q, -observer);
+            Assert.True(MathF.Min((actual - expectedRotation).Length(),
+                (actual + expectedRotation).Length()) < .00001f);
+        }
+    }
 }

@@ -8,6 +8,15 @@ namespace Colony
         public const float HalfAngle = Step / 2f;
         public const float CooldownSeconds = 0.2f;
 
+        // Exponential response: close ~95% of a step in 100 ms at any frame rate.
+        public const float RemoteFollowRate = 30f; // per second
+
+        public static float RemoteBlend(float deltaSeconds, bool initialized)
+        {
+            if (!initialized) return 1f;
+            return (float)(1.0 - System.Math.Exp(-RemoteFollowRate * deltaSeconds));
+        }
+
         public static void ValidateWidth(float width)
         {
             // Udon cannot throw. The scene builder validates Step before use.
