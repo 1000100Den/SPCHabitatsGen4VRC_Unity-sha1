@@ -48,6 +48,7 @@ namespace Colony
 
         void AddSectorTeleport()
         {
+            SectorMath.ValidateWidth(SectorMath.Step);
             float radius = SectorMath.Radius((float)data["bounds"]["min"][1],
                 (float)data["bounds"]["max"][0]);
             if (!(radius > 0)) throw new InvalidOperationException("Invalid torus radius");
