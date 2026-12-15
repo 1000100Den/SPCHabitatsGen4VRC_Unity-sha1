@@ -21,7 +21,11 @@ namespace Colony
         [MenuItem("Colony/Build scene")]
         public static void Build() => Run(false);
 
-        static void Run(bool golden)
+        internal static void BuildWithLighting(SunAngle angle, bool overrideDistance) =>
+            Run(false, angle, overrideDistance);
+
+        static void Run(bool golden, SunAngle angle = SunSettings.DefaultAngle,
+            bool overrideDistance = SunSettings.OverrideDistance)
         {
             var report = new Report();
             GameObject root = null;
@@ -97,7 +101,7 @@ namespace Colony
                 var build = new ImportedModel(root, data, report);
                 build.Measure(golden);
                 if (golden || !report.passed) return;
-                build.Configure();
+                build.Configure(angle, overrideDistance);
                 if (!report.passed) return;
                 EditorSceneManager.MarkSceneDirty(scene);
                 if (Application.isBatchMode)

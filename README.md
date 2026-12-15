@@ -119,3 +119,18 @@ Origin相対の連続座標・向きをContinuous同期する。
 - ピックアップは非同期（保持したまま境界を越える動作は保証しない）。
 - 非ヒューマノイドアバターは非対応（強制Station入室が成立しない場合、
   リモート表示は物理位置のままになる）。
+
+### lit シーンの影の比較
+
+通常の **Colony → Build scene** は従来角度・影距離上書きなし。
+**Colony → Build with lighting options** では、各回空のシーンから
+Current (50, −30, 0)、Axial (50, 0, 0)、Overhead (75, −30, 0) と
+**Override shadow distance** を独立に選び、ウィンドウ内の Build scene を押す。
+上書き用の Program Asset が自動生成されない場合は、SectorTeleport と同じ手順で
+`Runtime/ColonyShadowDistance.cs` を指定する。
+
+まず Current のまま上書きの有無を比較する。オンでは VRChat の PC Low / Medium / High に
+100 / 150 / 200 m、非 PC に 50 m を指定する。ユーザー設定に警告が表示され、
+影の範囲が広がると描画負荷が増え得る。次に距離を固定して角度だけを変える。
+生成レポートの Sun と Shadow distance の項目を確認し、両形状で同じ視点・品質から
+影の切れ目、境界往復時の影の連続性、フレーム時間を比較する。
