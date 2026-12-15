@@ -20,6 +20,16 @@ namespace Colony
 
         private VRCPlayerApi owner;
         private bool inStation;
+        private bool receivedPose;
+        private bool initializedPose;
+        private Vector3 displayOriginPosition;
+        private Quaternion displayOriginRotation;
+
+        public override void OnDeserialization()
+        {
+            // Ignore the default zero quaternion before the owner's first pose.
+            receivedPose = Quaternion.Dot(syncedOriginRotation, syncedOriginRotation) > 0f;
+        }
 
         private void Start()
         {
@@ -76,19 +86,36 @@ namespace Colony
                     syncedOriginRotation = new Quaternion(qx, qy, qz, qw);
                 }
             }
+        }
+
+        // SectorTeleport updates the observer's frame in Update. Apply that
+        // change immediately, even while a remote move is still smoothing.
+        private void LateUpdate()
+        {
+            if (!receivedPose || !Utilities.IsValid(owner) || owner.isLocal) return;
+
+            float blend = SectorMath.RemoteBlend(Time.deltaTime, initializedPose);
+            if (blend >= 1f)
+            {
+                displayOriginPosition = syncedOriginPosition;
+                displayOriginRotation = syncedOriginRotation;
+                initializedPose = true;
+            }
             else
             {
-                // Remote copy: display at the sector-relative position.
-                int localSector = sectorTeleport ? sectorTeleport.logicalSector : 0;
-                Vector3 p = syncedOriginPosition;
-                SectorMath.FromOrigin(p.x, p.y, p.z, radius, localSector,
-                    out float rx, out float ry, out float rz, SectorMath.Step);
-                Quaternion q = syncedOriginRotation;
-                SectorMath.RemoteOrientation(q.x, q.y, q.z, q.w, -localSector,
-                    out float qx, out float qy, out float qz, out float qw, SectorMath.Step);
-                stationTransform.position = new Vector3(rx, ry, rz);
-                stationTransform.rotation = new Quaternion(qx, qy, qz, qw);
+                displayOriginPosition = Vector3.Lerp(displayOriginPosition, syncedOriginPosition, blend);
+                displayOriginRotation = Quaternion.Slerp(displayOriginRotation, syncedOriginRotation, blend);
             }
+
+            int localSector = sectorTeleport ? sectorTeleport.logicalSector : 0;
+            Vector3 p = displayOriginPosition;
+            SectorMath.FromOrigin(p.x, p.y, p.z, radius, localSector,
+                out float rx, out float ry, out float rz, SectorMath.Step);
+            Quaternion q = displayOriginRotation;
+            SectorMath.RemoteOrientation(q.x, q.y, q.z, q.w, -localSector,
+                out float qx, out float qy, out float qz, out float qw, SectorMath.Step);
+            stationTransform.position = new Vector3(rx, ry, rz);
+            stationTransform.rotation = new Quaternion(qx, qy, qz, qw);
         }
     }
 }
