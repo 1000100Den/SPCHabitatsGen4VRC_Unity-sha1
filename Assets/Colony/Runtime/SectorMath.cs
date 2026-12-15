@@ -11,7 +11,7 @@ namespace Colony
         public static void ValidateWidth(float width)
         {
             // Udon cannot throw. The scene builder validates Step before use.
-#if !COMPILER_UDON
+#if !COMPILER_UDONSHARP
             if (!(width > 0f) || 360.0 % width != 0 || 360.0 / width > int.MaxValue ||
                 (int)(360.0 / width) % 2 != 0)
                 throw new System.ArgumentOutOfRangeException(nameof(width), width,
