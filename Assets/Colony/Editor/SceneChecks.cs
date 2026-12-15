@@ -41,17 +41,12 @@ namespace Colony
             if ((bool?)spec["walkable"] == true) floors.Add(collider);
         }
 
-        static bool IsCenterStructure(string name) =>
-            name == "MOD_HUB" || name == "MOD_REFLECTOR" || name == "MOD_SOLAR_FURNACE" ||
-            name == "MOD_SUPPORT" || name.StartsWith("MOD_SPOKE_", StringComparison.Ordinal) ||
-            name.StartsWith("MOD_SOLAR_PANEL_", StringComparison.Ordinal);
-
         void AddSectorTeleport()
         {
             SectorMath.ValidateWidth(SectorMath.Step);
-            float radius = SectorMath.Radius((float)data["bounds"]["min"][1],
-                (float)data["bounds"]["max"][0]);
-            if (!(radius > 0)) throw new InvalidOperationException("Invalid torus radius");
+            bool kalpana = Sidecar.IsKalpana(data);
+            float radius = Sidecar.SectorRadius(data);
+            if (!(radius > 0)) throw new InvalidOperationException("Invalid sector radius");
 
             var pivot = Child("CenterStructurePivot");
             pivot.gameObject.isStatic = false;
@@ -62,18 +57,16 @@ namespace Colony
             var buildingPivot = Child("BuildingPivot");
             buildingPivot.gameObject.isStatic = false;
             buildingPivot.position = new Vector3(0, radius, 0);
-            foreach (var group in nodes.Where(g =>
-                g.Key.StartsWith("MOD_BLOCK", StringComparison.Ordinal) ||
-                g.Key.StartsWith("COL_BLOCK", StringComparison.Ordinal) ||
-                g.Key.StartsWith("MOD_TERRAIN", StringComparison.Ordinal) ||
-                g.Key.StartsWith("COL_TERRAIN", StringComparison.Ordinal)))
+            // JSON box colliders are created after the original FBX lookup.
+            var parts = kalpana ? root.GetComponentsInChildren<Transform>(true).ToLookup(t => t.name) : nodes;
+            foreach (var group in parts.Where(g => SectorParts.IsBuilding(g.Key, kalpana)))
             foreach (var module in group)
             {
                 module.SetParent(buildingPivot, true);
                 foreach (var part in module.GetComponentsInChildren<Transform>(true))
                     part.gameObject.isStatic = false;
             }
-            foreach (var group in nodes.Where(g => IsCenterStructure(g.Key)))
+            foreach (var group in parts.Where(g => SectorParts.IsCenterStructure(g.Key, kalpana)))
             foreach (var module in group)
             {
                 if (module.GetComponentInChildren<Collider>(true))
@@ -172,8 +165,8 @@ namespace Colony
             }
             // Zone pivots describe the ring, not rectangular walkable areas.
             foreach (var col in root.GetComponentsInChildren<MeshCollider>(true))
-                // Terrain slopes rotate with BuildingPivot, so they are not static.
-                if (!col.convex && !col.name.StartsWith("COL_TERRAIN", StringComparison.Ordinal))
+                // BuildingPivot colliders move with their visible modules.
+                if (!col.convex && !SectorParts.IsBuilding(col.name, Sidecar.IsKalpana(data)))
                     report.Equal(col.name + " static concave mesh", true,
                         col.gameObject.isStatic && !col.attachedRigidbody);
             foreach (var t in root.GetComponentsInChildren<Transform>(true))

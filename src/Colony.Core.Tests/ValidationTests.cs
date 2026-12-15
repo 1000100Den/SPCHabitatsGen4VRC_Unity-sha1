@@ -140,6 +140,68 @@ public class ValidationTests
     static string PathOf(string file) => Path.Combine(AppContext.BaseDirectory, "fixtures", file);
     static JObject Standard() => JObject.Parse(File.ReadAllText(PathOf("valid/valid-01-torus-standard.json")));
 
+    [Fact]
+    public void MissingShapePreservesTorusRadiusAndStaticFloor()
+    {
+        var root = Standard();
+        Assert.Null(root["generation"]!["parameters"]!["shape"]);
+        root["generation"]!["parameters"]!["radius"] = 250;
+        var parsed = Sidecar.Parse(root.ToString(), new Report());
+        Assert.NotNull(parsed);
+        Assert.False(Sidecar.IsKalpana(parsed));
+        Assert.Equal(650f - 47.45f, Sidecar.SectorRadius(parsed));
+        Assert.False(SectorParts.IsBuilding("COL_FLOOR_00", false));
+    }
+
+    [Fact]
+    public void KalpanaUsesExplicitRadiusAndKeepsRespawnBelowBounds()
+    {
+        var root = Standard();
+        root["generation"]!["parameters"] = JObject.Parse(
+            "{ 'shape':'kalpana', 'radius':250, 'sectorWidthDegrees':30 }");
+        var parsed = Sidecar.Parse(root.ToString(), new Report());
+        Assert.NotNull(parsed);
+        Assert.True(Sidecar.IsKalpana(parsed));
+        // Torus fixture bounds distinguish explicit radius from the fallback.
+        Assert.Equal(250f, Sidecar.SectorRadius(parsed));
+        parsed["bounds"] = JObject.Parse("{ 'min':[-251,-1,-227.5], 'max':[251,501,227.5] }");
+        Assert.Equal(-11d, Sidecar.RespawnHeight(parsed));
+        var report = new Report();
+        report.Respawn(-1, Sidecar.RespawnHeight(parsed));
+        Assert.True(report.passed);
+    }
+
+    [Theory]
+    [InlineData("{ 'shape':'unknown' }", "unsupported-shape", "shape")]
+    [InlineData("{ 'shape':'kalpana' }", "missing-required", "radius")]
+    [InlineData("{ 'shape':'kalpana', 'radius':0 }", "value-out-of-range", "radius")]
+    [InlineData("{ 'shape':'kalpana', 'radius':250, 'sectorWidthDegrees':45 }", "sector-width-mismatch", "sectorWidthDegrees")]
+    [InlineData("{ 'sectorWidthDegrees':45 }", "sector-width-mismatch", "sectorWidthDegrees")]
+    public void InvalidSectorParameters(string json, string code, string field)
+    {
+        var root = Standard();
+        root["generation"]!["parameters"] = JObject.Parse(json);
+        Reject(root.ToString(), code, "$.generation.parameters." + field);
+    }
+
+    [Theory]
+    [InlineData("MOD_BLOCK_00", true, false)]
+    [InlineData("COL_BLOCK_00", true, false)]
+    [InlineData("COL_TERRAIN_00", true, false)]
+    [InlineData("MOD_GROUND_00", true, false)]
+    [InlineData("MOD_WATER_00", true, false)]
+    [InlineData("MOD_BARRIER_00", true, false)]
+    [InlineData("COL_FLOOR_00", true, false)]
+    [InlineData("INT_CAP_00", false, true)]
+    [InlineData("EXT_HULL_00", false, true)]
+    [InlineData("MOD_AXIS_00", false, true)]
+    [InlineData("COL_CAP_00", false, false)]
+    public void KalpanaPivots(string name, bool building, bool center)
+    {
+        Assert.Equal(building, SectorParts.IsBuilding(name, true));
+        Assert.Equal(center, SectorParts.IsCenterStructure(name, true));
+    }
+
     [Theory]
     [InlineData("colliders[0].type", "invalid-enum")]
     [InlineData("colliders[0].id", "invalid-id-format")]
