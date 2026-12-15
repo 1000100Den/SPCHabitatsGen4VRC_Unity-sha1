@@ -112,7 +112,7 @@ namespace Colony
             }
         }
 
-        public void Configure()
+        public void Configure(SunAngle angle, bool overrideDistance)
         {
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
             {
@@ -141,7 +141,7 @@ namespace Colony
             if (!report.passed) return;
             SetDescriptor(spawns);
             if (!report.passed) return;
-            MapSurfaces(renderers);
+            MapSurfaces(renderers, angle, overrideDistance);
         }
 
         Transform Child(string name)
@@ -198,7 +198,7 @@ namespace Colony
                 report.Equal(name + " referenced", true, used.Contains(name));
         }
 
-        void MapSurfaces(Renderer[] renderers)
+        void MapSurfaces(Renderer[] renderers, SunAngle angle, bool overrideDistance)
         {
             var surfaces = data["materials"].ToDictionary(m => (string)m["id"]);
             var sky = ColonySceneBuilder.Load<Material>("Stars.mat");
@@ -252,19 +252,60 @@ namespace Colony
             if (litNames.Count > 0)
             {
                 var sun = new GameObject("Directional Light").AddComponent<Light>();
+                Undo.RegisterCreatedObjectUndo(sun.gameObject, "Create colony sun");
                 sun.type = LightType.Directional;
                 sun.lightmapBakeType = LightmapBakeType.Realtime;
                 sun.shadows = LightShadows.Soft;
-                sun.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+                sun.shadowBias = SunSettings.Bias;
+                sun.shadowNormalBias = SunSettings.NormalBias;
+                sun.shadowNearPlane = SunSettings.NearPlane;
+                sun.shadowStrength = SunSettings.Strength;
+                sun.shadowResolution = LightShadowResolution.FromQualitySettings;
+                var e = SunSettings.Euler(angle);
+                sun.transform.rotation = Quaternion.Euler(e.x, e.y, e.z);
                 RenderSettings.sun = sun;
                 if (!sectorTeleport) throw new InvalidOperationException("Missing SectorTeleport for light rotation");
                 sectorTeleport.lightPivot = sun.transform;
                 UdonSharpEditorUtility.CopyProxyToUdon(sectorTeleport);
+                if (overrideDistance)
+                {
+                    var distance = sun.gameObject.AddUdonSharpComponent<ColonyShadowDistance>();
+                    distance.low = SunSettings.Low;
+                    distance.medium = SunSettings.Medium;
+                    distance.high = SunSettings.High;
+                    distance.mobile = SunSettings.Mobile;
+                    UdonSharpEditorUtility.CopyProxyToUdon(distance);
+                }
+                CheckSun(angle, overrideDistance);
             }
             RenderSettings.skybox = sky;
             foreach (string key in RenderSettings.skybox.GetTexturePropertyNames())
                 if (RenderSettings.skybox.GetTexture(key)) textures.Add(RenderSettings.skybox.GetTexture(key));
             report.measurements["textureBytesEstimate"] = textures.Sum(t => Profiler.GetRuntimeMemorySizeLong(t));
+        }
+
+        void CheckSun(SunAngle angle, bool overrideDistance)
+        {
+            var sun = RenderSettings.sun;
+            var e = SunSettings.Euler(angle);
+            report.Equal("Sun pivot", true, sectorTeleport.lightPivot == sun.transform);
+            report.Equal("Sun rotation " + angle, true, sun.transform.rotation == Quaternion.Euler(e.x, e.y, e.z));
+            report.Equal("Sun bias", SunSettings.Bias, sun.shadowBias);
+            report.Equal("Sun normal bias", SunSettings.NormalBias, sun.shadowNormalBias);
+            report.Equal("Sun near plane", SunSettings.NearPlane, sun.shadowNearPlane);
+            report.Equal("Sun strength", SunSettings.Strength, sun.shadowStrength);
+            report.Equal("Sun resolution", LightShadowResolution.FromQualitySettings, sun.shadowResolution);
+            var distance = sun.GetComponent<ColonyShadowDistance>();
+            var backing = distance ? UdonSharpEditorUtility.GetBackingUdonBehaviour(distance) : null;
+            report.Equal("Shadow distance override", overrideDistance, distance != null);
+            if (!overrideDistance) return;
+            report.Equal("Shadow distance Udon", true, backing && backing.programSource &&
+                backing.isActiveAndEnabled && backing.gameObject == sun.gameObject);
+            if (!distance) return;
+            report.Equal("Shadow distance low", SunSettings.Low, distance.low);
+            report.Equal("Shadow distance medium", SunSettings.Medium, distance.medium);
+            report.Equal("Shadow distance high", SunSettings.High, distance.high);
+            report.Equal("Shadow distance mobile", SunSettings.Mobile, distance.mobile);
         }
     }
 }
