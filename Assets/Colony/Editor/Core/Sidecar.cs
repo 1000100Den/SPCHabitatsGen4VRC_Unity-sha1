@@ -6,10 +6,38 @@ using Newtonsoft.Json.Linq;
 
 namespace Colony
 {
+    public static class SectorParts
+    {
+        public static bool IsBuilding(string name, bool kalpana) =>
+            name.StartsWith("MOD_BLOCK", StringComparison.Ordinal) ||
+            name.StartsWith("COL_BLOCK", StringComparison.Ordinal) ||
+            name.StartsWith("MOD_TERRAIN", StringComparison.Ordinal) ||
+            name.StartsWith("COL_TERRAIN", StringComparison.Ordinal) ||
+            (kalpana && (name.StartsWith("MOD_GROUND_", StringComparison.Ordinal) ||
+                         name.StartsWith("MOD_WATER_", StringComparison.Ordinal) ||
+                         name.StartsWith("MOD_BARRIER_", StringComparison.Ordinal) ||
+                         name.StartsWith("COL_FLOOR_", StringComparison.Ordinal)));
+
+        public static bool IsCenterStructure(string name, bool kalpana) =>
+            (kalpana && (name.StartsWith("INT_CAP_", StringComparison.Ordinal) ||
+                         name.StartsWith("EXT_HULL_", StringComparison.Ordinal) ||
+                         name.StartsWith("MOD_AXIS_", StringComparison.Ordinal))) ||
+            name == "MOD_HUB" || name == "MOD_REFLECTOR" || name == "MOD_SOLAR_FURNACE" ||
+            name == "MOD_SUPPORT" || name.StartsWith("MOD_SPOKE_", StringComparison.Ordinal) ||
+            name.StartsWith("MOD_SOLAR_PANEL_", StringComparison.Ordinal);
+    }
+
     public static class Sidecar
     {
         public const string SpawnOrder = "Sequential";
         public static double RespawnHeight(JToken root) => (double)root["bounds"]["min"][1] - 10;
+
+        public static bool IsKalpana(JToken root) =>
+            (string)root["generation"]["parameters"]["shape"] == "kalpana";
+
+        public static float SectorRadius(JToken root) => IsKalpana(root)
+            ? (float)root["generation"]["parameters"]["radius"]
+            : SectorMath.Radius((float)root["bounds"]["min"][1], (float)root["bounds"]["max"][0]);
 
         public static bool IsLit(JToken material)
         {
@@ -183,7 +211,21 @@ namespace Colony
                 foreach (string key in new[] { "generator", "version", "blenderVersion" })
                     Require(Text(generation, key).Length > 0, "invalid-format", generation[key], "nonempty string");
                 Field(generation, "seed", JTokenType.Integer);
-                Obj(generation, "parameters");
+                var parameters = Obj(generation, "parameters");
+                if (parameters["shape"] != null)
+                {
+                    var shape = Text(parameters, "shape");
+                    Require(shape == "kalpana" || shape == "torus", "unsupported-shape",
+                        parameters["shape"], "torus or kalpana");
+                    if (shape == "kalpana")
+                    {
+                        var radius = Field(parameters, "radius", JTokenType.Float);
+                        Require((float)Numeric(radius, positive: true) > 0, "value-out-of-range", radius, "positive float");
+                    }
+                }
+                var width = parameters["sectorWidthDegrees"];
+                if (width != null)
+                    Require(Numeric(width) == SectorMath.Step, "sector-width-mismatch", width, SectorMath.Step);
                 Obj(generation, "exporter");
                 var bounds = Obj(root, "bounds");
                 Bounds(bounds);
