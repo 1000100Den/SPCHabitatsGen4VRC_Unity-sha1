@@ -237,6 +237,7 @@ namespace Colony
                     if (mat.HasProperty("_SrcBlend")) mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
                     if (mat.HasProperty("_DstBlend")) mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
                     mat.EnableKeyword("_ALPHABLEND_ON");
+                    if (mat.HasProperty("_Mode")) mat.SetFloat("_Mode", 3f);
                     mat.SetOverrideTag("RenderType", "Transparent");
                 }
                 if (mat.HasProperty("_Cull"))
