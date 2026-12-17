@@ -41,6 +41,9 @@ namespace Colony
             ? (float)(root["habitat"]?["radius"] ?? root["generation"]["parameters"]["radius"])
             : SectorMath.Radius((float)root["bounds"]["min"][1], (float)root["bounds"]["max"][0]);
 
+        public static float SectorWidthDegrees(JToken root) =>
+            (float?)root["habitat"]?["sectorWidthDegrees"] ?? SectorMath.Step;
+
         public static bool IsLit(JToken material)
         {
             var overrides = material["overrides"] as JObject;
@@ -225,9 +228,17 @@ namespace Colony
                         Require((float)Numeric(radius, positive: true) > 0, "value-out-of-range", radius, "positive float");
                     }
                 }
-                var width = root["habitat"]?["sectorWidthDegrees"] ?? parameters["sectorWidthDegrees"];
-                if (width != null)
-                    Require(Numeric(width) == SectorMath.Step, "sector-width-mismatch", width, SectorMath.Step);
+                if (root["habitat"] != null)
+                {
+                    var width = Field(Obj(root, "habitat"), "sectorWidthDegrees", JTokenType.Float);
+                    Require(SectorMath.IsValidWidth(Numeric(width)), "invalid-sector-width", width,
+                        "360 degrees divided into an even number of sectors");
+                }
+                else if (parameters["sectorWidthDegrees"] is JToken legacyWidth)
+                {
+                    // Preserve the 0.2 contract, including rejection of mismatched metadata.
+                    Require(Numeric(legacyWidth) == SectorMath.Step, "sector-width-mismatch", legacyWidth, SectorMath.Step);
+                }
                 Obj(generation, "exporter");
                 var bounds = Obj(root, "bounds");
                 Bounds(bounds);

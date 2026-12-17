@@ -141,6 +141,69 @@ public class ValidationTests
     static JObject Standard() => JObject.Parse(File.ReadAllText(PathOf("valid/valid-01-torus-standard.json")));
 
     [Fact]
+    public void LegacySidecarKeepsThirtyDegreeSectors()
+    {
+        var parsed = Sidecar.Parse(Standard().ToString(), new Report());
+        Assert.NotNull(parsed);
+        Assert.Null(parsed["habitat"]);
+        Assert.Equal(30f, Sidecar.SectorWidthDegrees(parsed));
+    }
+
+    [Theory]
+    [InlineData(30, 15, 6)]
+    [InlineData(20, 10, 9)]
+    [InlineData(45, 22.5f, 4)]
+    public void HabitatWidthControlsCrossingAndWrap(int degrees, float boundary, int halfCount)
+    {
+        var root = Standard();
+        root["schemaVersion"] = "0.3.0";
+        root["generation"]!["parameters"]!["sectorWidthDegrees"] = 30;
+        root["habitat"] = new JObject { ["sectorWidthDegrees"] = degrees };
+        var parsed = Sidecar.Parse(root.ToString(), new Report());
+        Assert.NotNull(parsed);
+        float width = Sidecar.SectorWidthDegrees(parsed);
+        Assert.Equal((float)degrees, width);
+        foreach (int sign in new[] { -1, 1 })
+        {
+            Assert.Equal(0, SectorMath.Crossing(sign * boundary, 0, 0, width));
+            int direction = SectorMath.Crossing(sign * (boundary + .01f), 0, 0, width);
+            Assert.Equal(sign, direction);
+            int start = sign > 0 ? halfCount - 1 : -halfCount;
+            int next = SectorMath.Advance(start, direction, width);
+            Assert.Equal(sign > 0 ? -halfCount : halfCount - 1, next);
+            SectorMath.Rotate(0, -1, 0, direction, out var x, out var y, width);
+            Assert.Equal(-sign * degrees, SectorMath.Angle(x, y, 0), 4);
+        }
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-30")]
+    [InlineData("17")]
+    [InlineData("40")]
+    [InlineData("360")]
+    [InlineData("30.0000001")]
+    [InlineData("0.00000011920928955078125")]
+    public void InvalidHabitatWidthFailsBeforeSceneCreation(string number)
+    {
+        var root = Standard();
+        root["habitat"] = new JObject { ["sectorWidthDegrees"] = JToken.Parse(number) };
+        Reject(root.ToString(), "invalid-sector-width", "$.habitat.sectorWidthDegrees");
+    }
+
+    [Theory]
+    [InlineData("[]", "type-mismatch", "$.habitat")]
+    [InlineData("{}", "missing-required", "$.habitat.sectorWidthDegrees")]
+    [InlineData("{ 'sectorWidthDegrees':'20' }", "type-mismatch", "$.habitat.sectorWidthDegrees")]
+    [InlineData("{ 'sectorWidthDegrees':null }", "type-mismatch", "$.habitat.sectorWidthDegrees")]
+    public void MalformedHabitatFailsWithPath(string habitat, string code, string path)
+    {
+        var root = Standard();
+        root["habitat"] = JToken.Parse(habitat);
+        Reject(root.ToString(), code, path);
+    }
+
+    [Fact]
     public void MissingShapePreservesTorusRadiusAndStaticFloor()
     {
         var root = Standard();
