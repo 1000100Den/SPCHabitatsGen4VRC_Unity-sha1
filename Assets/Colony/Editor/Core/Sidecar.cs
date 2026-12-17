@@ -35,10 +35,10 @@ namespace Colony
         public static double RespawnHeight(JToken root) => (double)root["bounds"]["min"][1] - 10;
 
         public static bool IsKalpana(JToken root) =>
-            (string)root["generation"]["parameters"]["shape"] == "kalpana";
+            (string)(root["habitat"]?["shape"] ?? root["generation"]["parameters"]["shape"]) == "kalpana";
 
         public static float SectorRadius(JToken root) => IsKalpana(root)
-            ? (float)root["generation"]["parameters"]["radius"]
+            ? (float)(root["habitat"]?["radius"] ?? root["generation"]["parameters"]["radius"])
             : SectorMath.Radius((float)root["bounds"]["min"][1], (float)root["bounds"]["max"][0]);
 
         public static bool IsLit(JToken material)
@@ -63,8 +63,8 @@ namespace Colony
             bool valid = m.Success && m.Groups[1].Value == "0";
             if (!valid) report.Error("unsupported-version", "$.schemaVersion", "0.x.y", value);
             else report.Check("schemaVersion", "0.x.y", value, true);
-            if (valid && m.Groups[2].Value != "0" && m.Groups[2].Value != "1" && m.Groups[2].Value != "2")
-                report.Check("new minor", "0.2.0", value, false, true);
+            if (valid && m.Groups[2].Value != "0" && m.Groups[2].Value != "1" && m.Groups[2].Value != "2" && m.Groups[2].Value != "3")
+                report.Check("new minor", "0.3.0", value, false, true);
         }
 
         public static JObject Parse(string json, Report report)
@@ -225,7 +225,7 @@ namespace Colony
                         Require((float)Numeric(radius, positive: true) > 0, "value-out-of-range", radius, "positive float");
                     }
                 }
-                var width = parameters["sectorWidthDegrees"];
+                var width = root["habitat"]?["sectorWidthDegrees"] ?? parameters["sectorWidthDegrees"];
                 if (width != null)
                     Require(Numeric(width) == SectorMath.Step, "sector-width-mismatch", width, SectorMath.Step);
                 Obj(generation, "exporter");
