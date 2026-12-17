@@ -258,6 +258,12 @@ namespace Colony
             {
                 var slots = r.sharedMaterials;
                 r.sharedMaterials = slots.Select(m => mapped[m.name]).ToArray();
+                if (slots.All(m => Sidecar.Alpha(surfaces[m.name]) < 1f))
+                {
+                    r.shadowCastingMode = ShadowCastingMode.Off;
+                    r.receiveShadows = false;
+                    continue;
+                }
                 if (!slots.Any(m => litNames.Contains(m.name) && Sidecar.Alpha(surfaces[m.name]) >= 1f)) continue;
                 r.shadowCastingMode = ShadowCastingMode.On;
                 r.receiveShadows = true;
