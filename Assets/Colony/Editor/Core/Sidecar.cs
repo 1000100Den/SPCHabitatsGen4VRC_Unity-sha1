@@ -13,6 +13,8 @@ namespace Colony
             name.StartsWith("COL_BLOCK", StringComparison.Ordinal) ||
             name.StartsWith("MOD_TERRAIN", StringComparison.Ordinal) ||
             name.StartsWith("COL_TERRAIN", StringComparison.Ordinal) ||
+            name.StartsWith("MOD_TREE_", StringComparison.Ordinal) ||
+            name.StartsWith("COL_TREE_", StringComparison.Ordinal) ||
             (kalpana && (name.StartsWith("MOD_GROUND_", StringComparison.Ordinal) ||
                          name.StartsWith("MOD_WATER_", StringComparison.Ordinal) ||
                          name.StartsWith("MOD_BARRIER_", StringComparison.Ordinal) ||
