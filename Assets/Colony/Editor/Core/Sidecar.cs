@@ -44,6 +44,9 @@ namespace Colony
         public static float SectorWidthDegrees(JToken root) =>
             (float?)root["habitat"]?["sectorWidthDegrees"] ?? SectorMath.Step;
 
+        public static float Alpha(JToken material) =>
+            (float?)material["overrides"]?["alpha"] ?? (material["color"] is JArray c && c.Count > 3 ? (float)c[3] : 1f);
+
         public static bool IsLit(JToken material)
         {
             var overrides = material["overrides"] as JObject;

@@ -226,7 +226,19 @@ namespace Colony
                 if (!shader || !shader.isSupported)
                     throw new InvalidOperationException("Missing or unsupported shader: " + shaderName);
                 var mat = new Material(shader) { name = name };
-                mat.color = new Color((float)color[0], (float)color[1], (float)color[2], 1f).gamma;
+                float alpha = Sidecar.Alpha(spec);
+                var tint = new Color((float)color[0], (float)color[1], (float)color[2], 1f).gamma;
+                tint.a = alpha;
+                mat.color = tint;
+                if (alpha < 1f)
+                {
+                    mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+                    if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 0);
+                    if (mat.HasProperty("_SrcBlend")) mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                    if (mat.HasProperty("_DstBlend")) mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                    mat.EnableKeyword("_ALPHABLEND_ON");
+                    mat.SetOverrideTag("RenderType", "Transparent");
+                }
                 if (mat.HasProperty("_Cull"))
                     mat.SetInt("_Cull", (int)(twoSided ? CullMode.Off : CullMode.Back));
                 if (shaderName == "Particles/Standard Surface")
@@ -245,7 +257,7 @@ namespace Colony
             {
                 var slots = r.sharedMaterials;
                 r.sharedMaterials = slots.Select(m => mapped[m.name]).ToArray();
-                if (!slots.Any(m => litNames.Contains(m.name))) continue;
+                if (!slots.Any(m => litNames.Contains(m.name) && Sidecar.Alpha(surfaces[m.name]) >= 1f)) continue;
                 r.shadowCastingMode = ShadowCastingMode.On;
                 r.receiveShadows = true;
             }
