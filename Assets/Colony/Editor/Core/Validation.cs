@@ -7,7 +7,7 @@ namespace Colony
 {
     public static class Limits
     {
-        public const int Triangles = 150000, Renderers = 64, Slots = 16, Materials = 8;
+        public const int Triangles = 150000, Renderers = 64, Slots = 16, Materials = 12;
         public const int ColliderTriangles = 20000, ProxyTriangles = 2000;
         public const float SpawnReach = .5f, Radius = .35f, Height = 1.7f;
     }
