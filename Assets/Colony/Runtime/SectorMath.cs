@@ -3,7 +3,7 @@ namespace Colony
     // Scalar operations shared by UdonSharp and the .NET tests.
     public static class SectorMath
     {
-        // One build-wide width for teleportation, synced poses and scene pivots.
+        // Defaults for legacy sidecars and scenes.
         public const float Step = 30f;
         public const float HalfAngle = Step / 2f;
         public const float CooldownSeconds = 0.2f;
@@ -17,12 +17,16 @@ namespace Colony
             return (float)(1.0 - System.Math.Exp(-RemoteFollowRate * deltaSeconds));
         }
 
+        // Check the JSON number before narrowing it to the Udon field.
+        public static bool IsValidWidth(double width) =>
+            width > 0 && 360.0 % width == 0 && 360.0 / width <= int.MaxValue &&
+            (int)(360.0 / width) % 2 == 0;
+
         public static void ValidateWidth(float width)
         {
-            // Udon cannot throw. The scene builder validates Step before use.
+            // Udon cannot throw. The scene builder validates the width before use.
 #if !COMPILER_UDONSHARP
-            if (!(width > 0f) || 360.0 % width != 0 || 360.0 / width > int.MaxValue ||
-                (int)(360.0 / width) % 2 != 0)
+            if (!IsValidWidth(width))
                 throw new System.ArgumentOutOfRangeException(nameof(width), width,
                     "Sector width must divide a full turn into an even number of sectors.");
 #endif

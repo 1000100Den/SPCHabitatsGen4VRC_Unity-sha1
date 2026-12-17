@@ -43,7 +43,8 @@ namespace Colony
 
         void AddSectorTeleport()
         {
-            SectorMath.ValidateWidth(SectorMath.Step);
+            float width = Sidecar.SectorWidthDegrees(data);
+            SectorMath.ValidateWidth(width);
             bool kalpana = Sidecar.IsKalpana(data);
             float radius = Sidecar.SectorRadius(data);
             if (!(radius > 0)) throw new InvalidOperationException("Invalid sector radius");
@@ -84,13 +85,14 @@ namespace Colony
             if (!backing || !backing.programSource)
                 throw new InvalidOperationException("Missing SectorTeleport UdonSharp program. See README.");
             teleport.radius = radius;
+            teleport.sectorWidthDegrees = width;
             teleport.structurePivot = pivot;
             teleport.spokePivot = spokePivot;
             teleport.buildingPivot = buildingPivot;
             sectorTeleport = teleport;
             UdonSharpEditorUtility.CopyProxyToUdon(teleport);
             AddRemotePlayerStation(radius, teleport);
-            report.measurements["walkableHalfAngleDeg"] = SectorMath.HalfAngle;
+            report.measurements["walkableHalfAngleDeg"] = width / 2f;
         }
 
         // RRP template: one PlayerObject per player, each with a station.
@@ -139,6 +141,7 @@ namespace Colony
             if (!backing || !backing.programSource)
                 throw new InvalidOperationException("Missing RemotePlayerStation UdonSharp program. See README.");
             remote.radius = radius;
+            remote.sectorWidthDegrees = teleport.sectorWidthDegrees;
             remote.stationTransform = stationObject.transform;
             remote.sectorTeleport = teleport;
             UdonSharpEditorUtility.CopyProxyToUdon(remote);
