@@ -222,14 +222,20 @@ namespace Colony
                 // Built-in Standard hardcodes back-face culling. Standard Surface exposes _Cull.
                 string shaderName = !litNames.Contains(name) ? "Particles/Standard Unlit"
                     : twoSided ? "Particles/Standard Surface" : "Standard";
-                var shader = Shader.Find(shaderName);
+                var experimental = Sidecar.FindExperimentalShader<Shader>(spec, requested =>
+                {
+                    var candidate = Shader.Find(requested);
+                    return candidate && candidate.isSupported ? candidate : null;
+                }, message => Debug.LogWarning(message));
+                var shader = experimental ?? Shader.Find(shaderName);
                 if (!shader || !shader.isSupported)
                     throw new InvalidOperationException("Missing or unsupported shader: " + shaderName);
                 var mat = new Material(shader) { name = name };
                 float alpha = Sidecar.Alpha(spec);
                 var tint = new Color((float)color[0], (float)color[1], (float)color[2], 1f).gamma;
                 tint.a = alpha;
-                mat.color = tint;
+                if (!experimental) mat.color = tint;
+                else if (mat.HasProperty("_Color")) mat.SetColor("_Color", tint);
                 if (alpha < 1f)
                 {
                     mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;

@@ -47,6 +47,25 @@ namespace Colony
         public static float Alpha(JToken material) =>
             (float?)material["overrides"]?["alpha"] ?? (material["color"] is JArray c && c.Count > 3 ? (float)c[3] : 1f);
 
+        static string ExperimentalShaderName(string value) => value switch
+        {
+            "liltoon" => "lilToon",
+            "nontoon" => "nontoon",
+            _ => null
+        };
+
+        // A null result keeps the built-in material path, including glass blending.
+        public static T FindExperimentalShader<T>(JToken material, Func<string, T> find,
+            Action<string> warn) where T : class
+        {
+            var name = ExperimentalShaderName((string)material["overrides"]?["shader"]);
+            if (name == null || (string)material["id"] == "MAT_GLASS") return null;
+            var shader = find(name);
+            if (shader == null)
+                warn(material["id"] + ": missing or unsupported shader " + name + ", using default material.");
+            return shader;
+        }
+
         public static bool IsLit(JToken material)
         {
             var overrides = material["overrides"] as JObject;
@@ -123,10 +142,12 @@ namespace Colony
                 return value;
             }
 
-            void ValidateShader(JToken material)
+            void ValidateShader(JToken material, bool isOverride = false)
             {
                 var shader = Text(material, "shader");
-                Require(shader == "unlit" || shader == "lit", "invalid-value", material["shader"], "unlit or lit");
+                if (isOverride && ExperimentalShaderName(shader) != null) return;
+                Require(shader == "unlit" || shader == "lit", "invalid-value", material["shader"],
+                    isOverride ? "unlit, lit, liltoon or nontoon" : "unlit or lit");
             }
 
             string Text(JToken o, string key) => (string)Field(o, key, JTokenType.String);
@@ -269,7 +290,7 @@ namespace Colony
                     ValidateShader(m);
                     if (m["overrides"] is JObject overrides)
                     {
-                        if (overrides["shader"] != null) ValidateShader(overrides);
+                        if (overrides["shader"] != null) ValidateShader(overrides, isOverride: true);
                         if (overrides["lit"] != null) Flag(overrides, "lit");
                     }
                     Fixed(m, "vertexColor", "AO");

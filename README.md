@@ -6,6 +6,10 @@ Blender側（SPCHabitatsGen4VRC_Blender）が生成した受け渡しパッケ�
 
 ChatGPT Plus無料トライアルのCodex課題として実施中。詳細は [docs/brief.md](docs/brief.md) を参照。
 
+## 実験的なシェーダー指定
+
+サイドカーの各マテリアルの `overrides.shader` に `liltoon`（lilToon）または `nontoon`（Shader Core）を指定できます。対象シェーダーは事前に Unity に導入してください。`_Color` があれば色とアルファを適用します。未導入・非対応の場合は警告を出して標準のアンリットに戻ります。`MAT_GLASS` はこの指定を無視し、従来の透明処理を維持します。
+
 ## 検証コマンド
 
 前提：.NET SDKはCodex標準イメージに含まれていないため、セットアップで導入し、NuGet復元もセットアップ時に済ませる。
