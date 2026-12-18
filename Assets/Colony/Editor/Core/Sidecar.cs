@@ -69,7 +69,7 @@ namespace Colony
         public static bool IsLit(JToken material)
         {
             var overrides = material["overrides"] as JObject;
-            if (overrides?["shader"] != null) return (string)overrides["shader"] == "lit";
+            if (overrides?["shader"] != null) return (string)overrides["shader"] == "lit" || ExperimentalShaderName((string)overrides["shader"]) != null;
             return (bool?)overrides?["lit"] ?? ((string)material["shader"] == "lit");
         }
 
