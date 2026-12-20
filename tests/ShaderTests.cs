@@ -39,10 +39,34 @@ public class ShaderTests
         Assert.Empty(warnings);
         Assert.Null(Sidecar.FindExperimentalShader<object>(material, _ => null!, warnings.Add));
         Assert.Contains(expected, Assert.Single(warnings));
-        Assert.False(Sidecar.IsLit(material));
+        Assert.True(Sidecar.IsLit(material));
+    }
+
+    [Fact]
+    public void RadialIsLitAndWarnsWhenMissing()
+    {
+        var material = Material("radial");
+        Assert.True(Sidecar.IsLit(material));
+        var warnings = new List<string>();
+        Assert.Equal("Colony/RadialLit", Sidecar.FindExperimentalShader(material, name => name, warnings.Add));
+        Assert.Empty(warnings);
+        Assert.Null(Sidecar.FindExperimentalShader<object>(material, _ => null!, warnings.Add));
+        Assert.Contains("Colony/RadialLit", Assert.Single(warnings));
+    }
+
+    [Fact]
+    public void TransparentRadialWarnsBeforeLookup()
+    {
+        var material = Material("radial");
+        material["overrides"]!["alpha"] = 0.5f;
+        var warnings = new List<string>();
+        Assert.Null(Sidecar.FindExperimentalShader<object>(material,
+            _ => throw new Exception("Unexpected lookup"), warnings.Add));
+        Assert.Contains("alpha", Assert.Single(warnings));
     }
 
     [Theory]
+    [InlineData("radial")]
     [InlineData("liltoon")]
     [InlineData("nontoon")]
     public void GlassKeepsBuiltInPath(string value)

@@ -47,8 +47,11 @@ namespace Colony
         public static float Alpha(JToken material) =>
             (float?)material["overrides"]?["alpha"] ?? (material["color"] is JArray c && c.Count > 3 ? (float)c[3] : 1f);
 
+        public const string RadialShaderName = "Colony/RadialLit";
+
         static string ExperimentalShaderName(string value) => value switch
         {
+            "radial" => RadialShaderName,
             "liltoon" => "lilToon",
             "nontoon" => "nontoon",
             _ => null
@@ -60,6 +63,11 @@ namespace Colony
         {
             var name = ExperimentalShaderName((string)material["overrides"]?["shader"]);
             if (name == null || (string)material["id"] == "MAT_GLASS") return null;
+            if (name == RadialShaderName && Alpha(material) < 1f)
+            {
+                warn(material["id"] + ": " + name + " requires opaque alpha, using default material.");
+                return null;
+            }
             var shader = find(name);
             if (shader == null)
                 warn(material["id"] + ": missing or unsupported shader " + name + ", using default material.");
@@ -147,7 +155,7 @@ namespace Colony
                 var shader = Text(material, "shader");
                 if (isOverride && ExperimentalShaderName(shader) != null) return;
                 Require(shader == "unlit" || shader == "lit", "invalid-value", material["shader"],
-                    isOverride ? "unlit, lit, liltoon or nontoon" : "unlit or lit");
+                    isOverride ? "unlit, lit, liltoon, nontoon or radial" : "unlit or lit");
             }
 
             string Text(JToken o, string key) => (string)Field(o, key, JTokenType.String);

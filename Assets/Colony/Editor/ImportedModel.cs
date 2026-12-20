@@ -236,6 +236,8 @@ namespace Colony
                 tint.a = alpha;
                 if (!experimental) mat.color = tint;
                 else if (mat.HasProperty("_Color")) mat.SetColor("_Color", tint);
+                if (experimental && experimental.name == Sidecar.RadialShaderName)
+                    mat.SetFloat("_Radius", Sidecar.SectorRadius(data));
                 if (alpha < 1f)
                 {
                     mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
